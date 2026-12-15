@@ -30,7 +30,7 @@ import (
 	"github.com/emmansun/base64"
 	"golang.org/x/sys/unix"
 
-	shm "github.com/kovidgoyal/go-shm/v3"
+	shm "github.com/kovidgoyal/go-shm/v2"
 	"github.com/kovidgoyal/kitty"
 	"github.com/kovidgoyal/kitty/tools/cli"
 	"github.com/kovidgoyal/kitty/tools/themes"
@@ -61,14 +61,12 @@ func get_destination(hostname string) (username, hostname_for_match string) {
 				username = p.User.Username()
 			}
 		}
+	} else if strings.Contains(hostname, "@") && hostname[0] != '@' {
+		username, hostname_for_match, _ = strings.Cut(hostname, "@")
+		parsed = true
 	}
-	// Like ssh, split at the last @ as the username may itself contain an @.
-	// An empty username, as in @host, is rejected by ssh so leave it unsplit.
-	if at := strings.LastIndexByte(hostname, '@'); !parsed && at > 0 {
-		if !strings.HasPrefix(hostname, "ssh://") {
-			username = hostname[:at]
-		}
-		hostname_for_match = hostname[at+1:]
+	if !parsed && strings.Contains(hostname, "@") && hostname[0] != '@' {
+		_, hostname_for_match, _ = strings.Cut(hostname, "@")
 	}
 	return
 }

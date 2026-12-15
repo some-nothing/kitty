@@ -183,24 +183,11 @@ def stringify() -> None:
 
 # }}}
 
-
-def make_simdstring() -> None:
-    from .simdstring import OUTPUT_PATH, generate_simdstring_amd64
-    from .utf8_decode_tables import GO_OUTPUT_PATH, generate
-
-    with replace_if_needed(OUTPUT_PATH) as buf:
-        print(generate_simdstring_amd64(), file=buf)
-    with replace_if_needed(GO_OUTPUT_PATH) as buf:
-        print('\n'.join(generate(go=True)), file=buf)
-
-
 # {{{ Bitfields
 
 
 def make_bitfields() -> None:
     from kitty.fast_data_types import SCALE_BITS, SUBSCALE_BITS, WIDTH_BITS
-
-    STYLE_IDX_BITS = 18  # STYLE_IDX_BITS in style-table.h
 
     from .bitfields import make_bitfield
 
@@ -209,54 +196,36 @@ def make_bitfields() -> None:
         with replace_if_needed(output_path) as buf:
             print(ans, file=buf)
 
-    # The layout of the cell types and LineAttrs must match CPUCell, CellAttrs and LineAttrs in the C
-    # code. Fields are listed from the most significant to the least.
     mb(
         'tools/vt',
         'CellAttrs',
-        'padding 21',
-        'mark 2',
-        'blink 1',
-        'dim 1',
-        'strike 1',
-        'reverse 1',
-        'italic 1',
-        'bold 1',
         'decoration 3',
+        'bold 1',
+        'italic 1',
+        'reverse 1',
+        'strike 1',
+        'dim 1',
+        'hyperlink_id 16',
     )
     mb('tools/vt', 'Ch', 'is_idx 1', 'ch_or_idx 31')
     mb(
         'tools/vt',
-        'CellWord1',
-        'next_char_was_wrapped 1',
-        'halign 2',
-        'valign 2',
-        f'subscale_d {SUBSCALE_BITS}',
-        f'subscale_n {SUBSCALE_BITS}',
-        f'scale {SCALE_BITS}',
-        'hyperlink_id 16',
-    )
-    mb(
-        'tools/vt',
-        'CellWord2',
-        f'style_idx {STYLE_IDX_BITS}',
-        f'width {WIDTH_BITS}',
-        f'y {SCALE_BITS}',
-        f'x {WIDTH_BITS + SCALE_BITS}',
-        'natural_width 1',
+        'MultiCell',
         'is_multicell 1',
+        'natural_width 1',
+        f'scale {SCALE_BITS}',
+        f'subscale_n {SUBSCALE_BITS}',
+        f'subscale_d {SUBSCALE_BITS}',
+        f'width {WIDTH_BITS}',
+        f'x {WIDTH_BITS + SCALE_BITS + 1}',
+        f'y {SCALE_BITS + 1}',
+        'vertical_align 3',
     )
-    mb('tools/vt', 'CellColor', 'value 24', 'kind 8')
+    mb('tools/vt', 'CellColor', 'is_idx 1', 'red 8', 'green 8', 'blue 8')
     mb(
         'tools/vt',
         'LineAttrs',
-        'bidi_auto 1',
-        'bidi_rtl 1',
-        'bidi_may_reorder 1',
-        'bidi_stamp 1',
         'prompt_kind 2',
-        'has_image_placeholders 1',
-        'has_dirty_text 1',
     )
     mb('kittens/choose_files', 'CombinedScore', 'score 16', 'length 16', 'index 32')
 
@@ -280,13 +249,6 @@ def go_options_for_kitten(kitten: str) -> tuple[Sequence[GoOption], Optional[Com
         ospec = kcd['options']
         return (tuple(go_options_for_seq(parse_option_spec(ospec())[0])), kcd.get('args_completion'))
     return (), None
-
-
-def make_vt_commands() -> None:
-    from .apc_parsers import go_source, parsers
-
-    with replace_if_needed('tools/vt/commands_generated.go') as buf:
-        buf.write(go_source(parsers(go_only=True)))
 
 
 def generate_kittens_completion() -> None:
@@ -625,7 +587,7 @@ def kitten_clis() -> None:
             print('})')
             gopts, ac = go_options_for_kitten(kitten)
             for opt in gopts:
-                print(opt.as_option('ans', group=opt.group))
+                print(opt.as_option('ans'))
                 od.append(opt.struct_declaration())
                 ser.append('\n'.join(opt.as_string_for_commandline()))
             if ac is not None:
@@ -1039,7 +1001,12 @@ def generate_ssh_kitten_data() -> None:
             write_compressed_data(buf.getvalue(), d)
 
 
+def start_simdgen() -> 'subprocess.Popen[bytes]':
+    return subprocess.Popen(['go', 'run', 'generate.go'], cwd='tools/simdstring', stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+
+
 def main(args: list[str] = sys.argv) -> None:
+    simdgen_process = start_simdgen()
     with replace_if_needed('constants_generated.go') as f:
         f.write(generate_constants())
     with replace_if_needed('tools/utils/style/color-names_generated.go') as f:
@@ -1062,9 +1029,13 @@ def main(args: list[str] = sys.argv) -> None:
     kitten_clis()
     stringify()
     make_bitfields()
-    make_simdstring()
-    make_vt_commands()
     print(json.dumps(changed, indent=2))
+    stdout, stderr = simdgen_process.communicate()
+    if simdgen_process.wait() != 0:
+        print('Failed to generate SIMD ASM', file=sys.stderr)
+        sys.stdout.buffer.write(stdout)
+        sys.stderr.buffer.write(stderr)
+        raise SystemExit(simdgen_process.returncode)
 
 
 if __name__ == '__main__':

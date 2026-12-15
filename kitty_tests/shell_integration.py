@@ -4,7 +4,6 @@
 
 import errno
 import os
-import re
 import shlex
 import shutil
 import subprocess
@@ -13,10 +12,10 @@ import unittest
 from contextlib import contextmanager
 from functools import lru_cache, partial
 
-from kitty.bash import decode_ansi_c_quoted_string, parse_bash_env
+from kitty.bash import decode_ansi_c_quoted_string
 from kitty.constants import is_macos, kitten_exe, kitty_base_dir, shell_integration_dir, terminfo_dir
 from kitty.fast_data_types import CURSOR_BEAM, CURSOR_BLOCK, CURSOR_UNDERLINE
-from kitty.shell_integration import bash_sys_startup_files_from_binary_data, serialize_env, setup_bash_env, setup_fish_env, setup_zsh_env
+from kitty.shell_integration import bash_sys_startup_files_from_binary_data, setup_bash_env, setup_fish_env, setup_zsh_env
 
 from .base import BaseTest
 
@@ -33,7 +32,7 @@ def bash_ok():
     return int(major_ver) >= 5 and relstatus == 'release'
 
 
-def run_interactive_bash(command: str, env: dict[str, str], cwd: str | None = None, timeout: float | None = None) -> 'subprocess.CompletedProcess[bytes]':
+def run_interactive_bash(command: str, env: dict[str, str], cwd: str | None = None) -> 'subprocess.CompletedProcess[bytes]':
     """Run an interactive bash without letting it touch our controlling terminal.
 
     An interactive bash whose stderr is not a terminal falls back to opening
@@ -44,7 +43,7 @@ def run_interactive_bash(command: str, env: dict[str, str], cwd: str | None = No
     and does kill(0, SIGTTIN), which stops the entire test run. Giving bash its
     own session leaves it with no controlling terminal, so it cannot interfere.
     """
-    return subprocess.run(['bash', '--noprofile', '--norc', '-ic', command], cwd=cwd, env=env, capture_output=True, start_new_session=True, timeout=timeout)
+    return subprocess.run(['bash', '--noprofile', '--norc', '-ic', command], cwd=cwd, env=env, capture_output=True, start_new_session=True)
 
 
 def extract_block(content: str, opening: str, closing: str) -> str | None:
@@ -182,17 +181,6 @@ class ShellIntegration(BaseTest):
         t(b'\x00/etc/bash/bashrc\x00use /etc/profile\x00/etc/profile.d\x00', None)
         t(b'', None)
 
-    def test_bash_env_parser(self):
-        if self.with_kitten:
-            return
-        # Exported variables without a value must not stop parsing
-        env_text = 'declare -x A="1"\ndeclare -x OLDPWD\ndeclare -x PATH="/bin"\ndeclare -x Z=$\'a\\nb\'\n'
-        for bash_version in ('5.2.21', '5.1.16'):
-            env = parse_bash_env(env_text, bash_version)
-            self.ae(env.get('PATH'), '/bin', bash_version)
-            self.assertNotIn('OLDPWD', env)
-        self.ae(parse_bash_env(env_text, '5.2.21'), {'A': '1', 'PATH': '/bin', 'Z': 'a\nb'})
-
     def test_bash_sudo_parser(self):
         if self.with_kitten:
             return
@@ -240,84 +228,6 @@ class ShellIntegration(BaseTest):
             cp = run_interactive_bash(command, env, cwd=home_dir)
             self.assertEqual(cp.returncode, 0, cp.stderr.decode())
             self.assertIn(': ~\x07', cp.stdout.decode())
-
-    @unittest.skipUnless(bash_ok(), 'bash not installed, too old, or debug build')
-    def test_bash_clone_path_dedup(self):
-        if self.with_kitten:
-            return
-        command = 'source "$KITTY_BASH_INTEGRATION"; printf %s "$PATH"'
-        with tempfile.TemporaryDirectory() as home_dir:
-            env = basic_shell_env(home_dir)
-            env['KITTY_BASH_INTEGRATION'] = os.path.join(shell_integration_dir, 'bash', 'kitty.bash')
-            env['KITTY_SHELL_INTEGRATION'] = 'enabled no-cursor no-title no-cwd no-complete no-sudo'
-            # A PATH entry containing a space used to make the duplicate removal loop forever
-            spaced = os.path.join(home_dir, 'my tools', 'bin')
-            base = os.pathsep.join(dict.fromkeys(x for x in env['PATH'].split(os.pathsep) if x))
-            env['KITTY_IS_CLONE_LAUNCH'] = serialize_env('bash', {'PATH': os.pathsep.join((spaced, base, spaced, base))})
-            cp = run_interactive_bash(command, env, timeout=3)
-        self.assertEqual(cp.returncode, 0, cp.stderr.decode())
-        self.assertEqual(cp.stdout.decode(), os.pathsep.join((spaced, base)))
-
-    @unittest.skipUnless(bash_ok(), 'bash not installed, too old, or debug build')
-    def test_bash_secondary_prompt_mark(self):
-        if self.with_kitten:
-            return
-        # (PS1, whether the last line should be marked as a secondary prompt)
-        cases = (
-            ('a\\nb\\$ ', True),
-            ('a\nb ', True),
-            ('\\u\\n(venv) $(echo br)${x:+[$x]}\\$ ', True),
-            ('w\\n`echo d`> ', True),
-            ("a\\n$(printf %s ')')> ", True),
-            ("$(printf x)\\n$(printf %s '(')> ", True),
-            ("\\u\\n(Bob's venv)> ", True),
-            ('$(printf x)\\n(Bob\'s "venv)> ', True),
-            ('\\D{%H}\\n\\D{%M}> ', True),
-            ('a\\\\\\nb> ', True),
-            (r'a\nb\nC:\\notes> ', True),
-            ('a\n' r'C:\\notes\\new> ', True),
-            ('${x:+\\n}> ', False),
-            (r'${x:+a\nb\\n}> ', False),
-            ('${x:+\\n"{"}> ', False),
-            ('$(printf %s "a\\n")> ', False),
-            ('$(printf %s "a\\n(")> ', False),
-            ('$(printf a\\nprintf %s "(")> ', False),
-            ("$(printf a\nprintf %s '(')> ", False),
-            ("$(printf %s 'a\\n(')'text'> ", False),
-            ("$(printf '\\n(')> ", False),
-            ("$(printf '%s\\n(\\' x)> ", False),
-            ('\\D{%H\\n%M}> ', False),
-            ('$(printf %s x\\n\\051> ', False),
-            ('\\u \\\n\\w> ', False),
-            ('a\\\\nb> ', False),
-            ('`echo "a\\n"`> ', False),
-            ("`printf a\\nprintf b`$(printf %s '`')> ", False),
-            ('$(echo a\\necho b)> ', False),
-            ('$(case $x in 1) echo "z\\n";; esac)> ', False),
-        )
-        # Run all cases in a single bash process for speed, printing the prompt
-        # rendered without and with the integration's changes for each one.
-        command = (
-            'x=1; source "$KITTY_BASH_INTEGRATION"; for p in '
-            + ' '.join(shlex.quote(p) for p, _ in cases)
-            + ('; do PS1=$p; printf "%s\\0" "${PS1@P}"; _ksi_prompt_command; printf "%s\\0" "${PS1@P}"; done')
-        )
-        with tempfile.TemporaryDirectory() as home_dir:
-            env = basic_shell_env(home_dir)
-            env['KITTY_BASH_INTEGRATION'] = os.path.join(shell_integration_dir, 'bash', 'kitty.bash')
-            env['KITTY_SHELL_INTEGRATION'] = 'enabled no-cursor no-title no-cwd no-complete no-sudo'
-            cp = run_interactive_bash(command, env)
-        self.assertEqual(cp.returncode, 0, cp.stderr.decode())
-        self.assertNotIn(b'not found', cp.stderr, cp.stderr.decode())
-        outputs = cp.stdout.decode().split('\0')[:-1]
-        self.assertEqual(len(outputs), 2 * len(cases))
-        secondary = '\x1b]133;A;k=s\x07'
-        for (ps1, has_secondary), original, modified in zip(cases, outputs[::2], outputs[1::2]):
-            self.assertEqual(secondary in modified, has_secondary, repr(ps1))
-            self.assertNotIn(secondary, modified.rpartition('\n')[0], repr(ps1))
-            stripped = re.sub('\x1b\\]133;[^\x07]*\x07', '', modified.replace('\x01', '').replace('\x02', ''))
-            # the integration replaces a literal newline with \n which bash renders as \r\n
-            self.assertEqual(stripped.replace('\r\n', '\n'), original.replace('\r\n', '\n'), repr(ps1))
 
     @unittest.skipUnless(shutil.which('fish'), 'fish not installed')
     def test_fish_sudo_parser(self):
@@ -744,7 +654,7 @@ PS1="{ps1}"
         run_test('bash -il -- .bashrc', 'profile', rc='echo ok;read', wait_string='ok')
 
         with self.run_shell(
-            shell='bash', setup_env=partial(setup_env, set(), None), cmd='bash', rc=f'''PS1="{ps1}"\nexport ES=$'a\n `b` c\n$d'\nexport ES1\nexport ES2="XXX"'''
+            shell='bash', setup_env=partial(setup_env, set(), None), cmd='bash', rc=f'''PS1="{ps1}"\nexport ES=$'a\n `b` c\n$d'\nexport ES2="XXX" '''
         ) as pty:
             pty.callbacks.clear()
             pty.send_cmd_to_child('clone-in-kitty')
@@ -752,7 +662,6 @@ PS1="{ps1}"
             env = pty.callbacks.clone_cmds[0].env
             self.ae(env.get('ES'), 'a\n `b` c\n$d', f'Screen contents: {pty.screen_contents()!r}')
             self.ae(env.get('ES2'), 'XXX', f'Screen contents: {pty.screen_contents()!r}')
-            self.assertNotIn('ES1', env)
 
         for q, e in {
             'a': 'a',

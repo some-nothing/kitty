@@ -4,13 +4,10 @@
 
 import os
 import shutil
-import signal
 import stat
-import sys
 import tempfile
-import time
 from collections import namedtuple
-from contextlib import contextmanager, suppress
+from contextlib import contextmanager
 from pathlib import Path
 
 from kittens.transfer.rsync import Differ, Hasher, Patcher, parse_ftc
@@ -601,35 +598,8 @@ class TestFileTransmission(BaseTest):
         env = {'PWD': cwd}
         env['HOME'] = home_dir or self.kitten_home or self.tdir
         with set_paths(home=self.kitty_home, cwd=self.kitty_cwd):
-            # macOS on CI occasionally kills freshly spawned processes with
-            # SIGKILL before they get to run any code. The kitten writes to
-            # the tty immediately on startup, so if it is killed without
-            # having written anything, it is safe to simply try again. These
-            # kills tend to come in bursts, so on CI retry more often and wait
-            # (with increasing delays) before respawning, as immediate
-            # respawns are often killed as well.
-            max_attempts = 6 if self.is_ci else 3
-            for attempt in range(max_attempts):
-                if attempt and self.is_ci:
-                    time.sleep(attempt)
-                pty = TransferPTY(cmd, cwd=cwd, allow=allow, env=env)
-                end_time = time.monotonic() + (30 if self.is_ci else 10)
-                while not pty.received_bytes and pty.reap_child() is None and time.monotonic() < end_time:
-                    with suppress(OSError):
-                        pty.process_input_from_child(timeout=0.02)
-                status = pty.child_exit_status
-                if (
-                    attempt < max_attempts - 1
-                    and status is not None
-                    and not pty.received_bytes
-                    and os.WIFSIGNALED(status)
-                    and os.WTERMSIG(status) == signal.SIGKILL
-                ):
-                    pty.__exit__()
-                    print(f'\nkitten was killed by SIGKILL at startup, retrying (attempt {attempt + 2} of {max_attempts})', file=sys.stderr)
-                    continue
-                break
-            i = 10 if pty.child_exit_status is None else 0
+            pty = TransferPTY(cmd, cwd=cwd, allow=allow, env=env)
+            i = 10
             while i > 0 and not pty.screen_contents().strip():
                 pty.process_input_from_child()
                 i -= 1
@@ -823,60 +793,6 @@ class TestFileTransmission(BaseTest):
                         self.ae(stat.S_IMODE(target.stat().st_mode), 0o600)
                         self.ae(os.listdir(dest.parent), ['received'])
 
-    def test_transfer_receive_directories_only(self):
-        self.direction_receive = True
-        for confirm_paths in (False, True):
-            with self.subTest(confirm_paths=confirm_paths):
-                self.clean_tdir()
-                src = Path(self.tdir) / 'source'
-                dest = Path(self.tdir) / 'dest'
-                (src / 'nested' / 'empty').mkdir(parents=True)
-                dest.mkdir()
-                received = dest / src.name
-                args = ['--confirm-paths'] if confirm_paths else []
-                with self.run_kitten([*args, str(src), str(dest)]) as pty, pty:
-                    if confirm_paths:
-                        pty.wait_till(lambda: 'to continue or' in pty.screen_contents())
-                        self.assertFalse(received.exists())
-                        pty.write_to_child('y')
-                    pty.wait_till_child_exits(require_exit_code=0)
-                    self.assertFalse(pty.fc.active_sends)
-                self.assertTrue((received / 'nested' / 'empty').is_dir())
-
-    def test_transfer_receive_readonly_directory(self):
-        self.direction_receive = True
-        payload = b'directory contents'
-        for with_file in (False, True):
-            with self.subTest(with_file=with_file):
-                self.clean_tdir()
-                src = Path(self.tdir) / 'source'
-                empty = src / 'empty'
-                dest = Path(self.tdir) / 'dest'
-                received = dest / src.name
-                empty.mkdir(parents=True)
-                dest.mkdir()
-                if with_file:
-                    (src / 'file').write_bytes(payload)
-                empty.chmod(0o750)
-                os.utime(empty, (1234, 1234))
-                os.utime(src, (2345, 2345))
-                src.chmod(0o555)
-                try:
-                    with self.run_kitten([str(src), str(dest)]) as pty, pty:
-                        pty.wait_till_child_exits(require_exit_code=0)
-                        self.assertFalse(pty.fc.active_sends)
-                    self.assertTrue((received / 'empty').is_dir())
-                    for original, result in ((src, received), (empty, received / 'empty')):
-                        before, after = original.stat(), result.stat()
-                        self.ae(stat.S_IMODE(after.st_mode), stat.S_IMODE(before.st_mode))
-                        self.ae(after.st_mtime_ns, before.st_mtime_ns)
-                    if with_file:
-                        self.ae((received / 'file').read_bytes(), payload)
-                finally:
-                    src.chmod(0o755)
-                    if received.is_dir():
-                        received.chmod(0o755)
-
     def test_transfer_receive(self):
         self.direction_receive = True
         self.basic_transfer_tests()
@@ -908,64 +824,6 @@ class TestFileTransmission(BaseTest):
         # mirroring
         self.setup_dirs()
         self.mirror_test(self.kitty_home, self.kitten_home)
-
-    def test_transfer_send_directories_only(self):
-        for confirm_paths in (False, True):
-            with self.subTest(confirm_paths=confirm_paths):
-                self.clean_tdir()
-                src = Path(self.tdir) / 'source'
-                dest = Path(self.tdir) / 'dest'
-                (src / 'empty').mkdir(parents=True)
-                src.chmod(0o751)
-                os.utime(src, (1234, 1234))
-                dest.mkdir()
-                args = ['--confirm-paths'] if confirm_paths else []
-                with self.run_kitten([*args, str(src), str(dest) + '/']) as pty, pty:
-                    if confirm_paths:
-                        pty.wait_till(lambda: 'to continue or' in pty.screen_contents())
-                        self.assertIn('total size: 0 B', pty.screen_contents())
-                        self.assertTrue(pty.fc.active_receives)
-                        pty.write_to_child('y')
-                    pty.wait_till_child_exits(require_exit_code=0)
-                    self.assertFalse(pty.fc.active_receives)
-                    self.assertNotIn('File data transfer has not yet started', pty.screen_contents())
-                    self.assertIn('No file data was transferred', pty.screen_contents())
-                received = dest / src.name
-                self.assertTrue((received / 'empty').is_dir())
-                st = received.stat()
-                self.ae(stat.S_IMODE(st.st_mode), 0o751)
-                self.ae(st.st_mtime_ns, src.stat().st_mtime_ns)
-
-    def test_transfer_send_total_size(self):
-        src = Path(self.tdir) / 'source'
-        dest = Path(self.tdir) / 'dest'
-        src.mkdir()
-        dest.mkdir()
-        (src / 'file').write_bytes(b'data')
-        os.link(src / 'file', src / 'hardlink')
-        os.symlink('missing', src / 'symlink')
-        # The receiver reports the file data and the two encoded link targets.
-        # The hard link target is fid:<hex file id>, a single digit for so few files.
-        size = len(b'data') + len(b'fid:') + 1 + len(b'path:missing')
-        with self.run_kitten(['--confirm-paths', str(src), str(dest) + '/']) as pty, pty:
-            pty.wait_till(lambda: 'to continue or' in pty.screen_contents())
-            self.assertIn(f'total size: {size} B', pty.screen_contents())
-            pty.write_to_child('y')
-            pty.wait_till_child_exits(require_exit_code=0)
-            self.assertFalse(pty.fc.active_receives)
-            self.assertRegex(pty.screen_contents(), rf'Total\s+{size}\s*B\b')
-
-    def test_transfer_send_file_to_directory(self):
-        src = Path(self.tdir) / 'source'
-        dest = Path(self.tdir) / 'dest'
-        src.write_bytes(b'data')
-        dest.mkdir()
-        with self.run_kitten([str(src), str(dest)]) as pty, pty:
-            pty.wait_till_child_exits(require_exit_code=1)
-            self.assertFalse(pty.fc.active_receives)
-            self.assertIn('EISDIR', pty.screen_contents())
-            self.assertIn('No file data was transferred', pty.screen_contents())
-        self.ae(os.listdir(dest), [])
 
     def test_transfer_send(self):
         self.basic_transfer_tests()

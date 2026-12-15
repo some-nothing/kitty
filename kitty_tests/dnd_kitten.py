@@ -554,15 +554,11 @@ class TestDnDKitten(BaseTest):
             self.wait_for_state('drag_operations', expected)
             self.wait_for_state('drag_thumbnail_size', 4)
 
-        def end_drag(canceled=True, final_action=-1):
-            dnd_test_drag_finish(self.capture.window_id, canceled, 0, final_action)
+        def end_drag(canceled=True):
+            dnd_test_drag_finish(self.capture.window_id, canceled)
             wait_for_drag_active(False)
             self.wait_for_state('drag_operations', 0)
 
-        # The kitten learns from the response to its t=q query that it may
-        # send the type of symlink targets
-        self.send_dnd_command_to_kitten('ACCEPTS_SYMLINK_TARGET_TYPE')
-        self.wait_for_responses('True')
         start_drag(move[0] + 1, move[1] + 1, 2)
         self.assertEqual(set(self.probe_state('drag_mimes')), {'image/png', 'text/uri-list'})
         end_drag()
@@ -603,8 +599,7 @@ class TestDnDKitten(BaseTest):
                 else:
                     self.assert_files_have_same_content(expected, actual)
         src_items_before = set(os.listdir(self.src_data_dir))
-        # The drop target confirms it performed the move
-        end_drag(False, GLFW_DRAG_OPERATION_MOVE)
+        end_drag(False)
         if remote_client:
             # After a move drag finishes, all source files from text/uri-list should be deleted
             for name in src_items_before:

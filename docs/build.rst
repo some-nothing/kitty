@@ -88,13 +88,11 @@ Run-time dependencies:
 * ``libpng``
 * ``liblcms2``
 * ``libxxhash``
-* ``libfribidi`` >= 1.0
 * ``openssl``
-* ``shader-slang`` (needed only if you use custom shaders, the library is used by :file:`kitty-slangc`)
+* ``shader-slang`` (needed only if you use custom shaders)
 * ``pixman`` (not needed on macOS)
 * ``cairo`` (not needed on macOS)
 * ``freetype`` (not needed on macOS)
-* ``libbrotli`` (not needed on macOS)
 * ``fontconfig`` (not needed on macOS)
 * ``libcanberra`` (not needed on macOS)
 * ``libsystemd`` (optional, not needed on non systemd systems)
@@ -105,12 +103,9 @@ Run-time dependencies:
 
 Build-time dependencies:
 
-* ``gcc`` or ``clang``, including their C++ compilers, ``g++`` or ``clang++``
+* ``gcc`` or ``clang``
 * ``simde``
-* ``shader-slang`` (including its development files, kitty finds them with the
-  :file:`slang-compiler` pkg-config file, or the location of :file:`slangc`)
-* ``vulkan-headers`` (needed only on Linux and BSD, to build the Vulkan GPU driver,
-  without them kitty uses only OpenGL)
+* ``shader-slang``
 * ``go`` >= _build_go_version (see :file:`go.mod` for go packages used during building)
 * ``pkg-config``
 * Symbols NERD Font Mono either installed system-wide or placed in :file:`fonts/SymbolsNerdFontMono-Regular.ttf`
@@ -125,7 +120,6 @@ Build-time dependencies:
   - ``libxxhash-dev``
   - ``libsimde-dev``
   - ``libcairo2-dev``
-  - ``libfribidi-dev``
 
   .. _x11-dev-libs:
 
@@ -197,11 +191,6 @@ servers into which they ssh, without needing to install all of |kitty|. The
 shell integration files **must** still be present in
 :file:`lib/kitty/shell-integration` when installing the kitty main package as
 the kitty program expects to find them there.
-
-|kitty| compiles shaders with :file:`lib/kitty/kitty-slangc`, which is linked
-against the shader-slang compiler library. It is used only for custom
-shaders, so you can make shader-slang an optional dependency of the |kitty|
-package, if your packaging system allows it.
 
 .. note::
    You need a couple of extra dependencies to build linux-package. :file:`tic`

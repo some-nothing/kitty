@@ -1,7 +1,6 @@
 #!/usr/bin/env python
 # License: GPL v3 Copyright: 2016, Kovid Goyal <kovid at kovidgoyal.net>
 
-import gc
 import json
 import locale
 import os
@@ -10,10 +9,9 @@ import sys
 from collections.abc import Generator, Sequence
 from contextlib import contextmanager, suppress
 from gettext import gettext as _
-from threading import Thread
-from typing import TYPE_CHECKING
 
 from . import logout_session
+from .boss import Boss
 from .child import set_default_env, set_LANG_in_default_env
 from .cli import create_opts, parse_args
 from .cli_stub import CLIOptions
@@ -22,7 +20,6 @@ from .conf.utils import BadLine
 from .config import cached_values_for
 from .constants import (
     appname,
-    available_gpu_drivers,
     beam_cursor_data_file,
     clear_handled_signals,
     glfw_path,
@@ -56,9 +53,7 @@ from .fast_data_types import (
     set_custom_cursor,
     set_default_window_icon,
     set_options,
-    set_startup_timing,
     set_use_os_log,
-    startup_timing,
 )
 from .fonts.render import dump_font_debug, set_font_family
 from .logout_session import (
@@ -69,9 +64,11 @@ from .logout_session import (
     remove_all_snapshots,
     restore_snapshots,
 )
-from .options.types import Options, defaults
+from .options.types import Options
 from .options.utils import DELETE_ENV_VAR
 from .os_window_size import edge_spacing, initial_window_size_func
+from .session import create_sessions, get_os_window_sizing_data
+from .shaders.slang import load_shader_programs
 from .types import LayerShellConfig
 from .utils import (
     cleanup_ssh_control_masters,
@@ -83,9 +80,6 @@ from .utils import (
     safe_mtime,
     startup_notification_handler,
 )
-
-if TYPE_CHECKING:
-    from .boss import FirstWindowExitCode
 
 
 def set_custom_ibeam_cursor() -> None:
@@ -104,25 +98,14 @@ def set_custom_ibeam_cursor() -> None:
 
 
 def load_all_shaders() -> None:
-    from .shaders.slang import load_shader_programs  # see import_slow_modules() for why this is not imported at the top
-
     try:
         load_shader_programs()
     except ValueError as err:
         raise SystemExit(err)
 
 
-def init_glfw_module(
-    glfw_module: str = 'wayland',
-    debug_keyboard: bool = False,
-    debug_rendering: bool = False,
-    wayland_enable_ime: bool = True,
-    gpu_drivers: Sequence[str] = defaults.gpu_driver,
-) -> None:
-    drivers = available_gpu_drivers(gpu_drivers)
-    if not drivers:
-        raise SystemExit(f'None of the GPU drivers: {", ".join(gpu_drivers)} are available in this build of kitty, check the gpu_driver option')
-    ok, swo = glfw_init(glfw_path(glfw_module), drivers, edge_spacing, debug_keyboard, debug_rendering, wayland_enable_ime)
+def init_glfw_module(glfw_module: str = 'wayland', debug_keyboard: bool = False, debug_rendering: bool = False, wayland_enable_ime: bool = True) -> None:
+    ok, swo = glfw_init(glfw_path(glfw_module), edge_spacing, debug_keyboard, debug_rendering, wayland_enable_ime)
     if not ok:
         raise SystemExit('GLFW initialization failed')
     supports_window_occlusion(swo)
@@ -130,7 +113,7 @@ def init_glfw_module(
 
 def init_glfw(opts: Options, debug_keyboard: bool = False, debug_rendering: bool = False) -> str:
     glfw_module = 'cocoa' if is_macos else ('wayland' if is_wayland(opts) else 'x11')
-    init_glfw_module(glfw_module, debug_keyboard, debug_rendering, wayland_enable_ime=opts.wayland_enable_ime, gpu_drivers=opts.gpu_driver)
+    init_glfw_module(glfw_module, debug_keyboard, debug_rendering, wayland_enable_ime=opts.wayland_enable_ime)
     return glfw_module
 
 
@@ -179,11 +162,7 @@ def set_macos_app_custom_icon() -> None:
         # the application icon here. This will revert when kitty quits, but
         # can't be helped since there appears to be no way to get the dock
         # to reload short of killing it.
-        try:
-            cocoa_set_dock_icon(custom_icon_path)
-        except OSError as e:
-            log_error(str(e))
-            log_error('Failed to set custom dock icon, ignoring')
+        cocoa_set_dock_icon(custom_icon_path)
 
 
 def get_icon128_path(base_path: str) -> str:
@@ -324,34 +303,12 @@ def logout_snapshot_to_restore(opts: Options, args: CLIOptions) -> RestoredSnaps
     return None
 
 
-def import_slow_modules() -> None:
-    # These modules are slow to import, so they are imported in a thread, while
-    # init_glfw() runs with the GIL released, see glfw_init() in glfw.c. On
-    # Wayland, they are also imported while the GPU driver is loaded in a thread.
-    try:
-        from . import boss, session  # noqa: F401
-        from .shaders import slang  # noqa: F401
-    except Exception:
-        pass  # The modules are imported again in the main thread, which reports the error
-
-
-slow_modules_importer: Thread | None = None
-
-
-def _run_app(opts: Options, args: CLIOptions, bad_lines: Sequence[BadLine] = (), talk_fd: int = -1) -> 'FirstWindowExitCode | None':
-    # Joined here rather than in kitty_main() so that font selection, started
-    # in AppRunner.__call__(), runs in parallel with the imports
-    if slow_modules_importer is not None:
-        slow_modules_importer.join()
-        startup_timing('Imported the boss and session modules')
-    from .boss import Boss
-    from .session import create_sessions, get_os_window_sizing_data
-
+def _run_app(opts: Options, args: CLIOptions, bad_lines: Sequence[BadLine] = (), talk_fd: int = -1) -> None:
     global _is_panel_kitten
     _is_panel_kitten = run_app.cached_values_name == 'panel'
     if _is_panel_kitten and run_app.layer_shell_config and run_app.layer_shell_config.output_name in ('list', 'listjson'):
         list_monitors(run_app.layer_shell_config.output_name == 'listjson')
-        return None
+        return
     if is_macos:
         global_shortcuts = set_cocoa_global_shortcuts(opts)
         if opts.macos_custom_beam_cursor:
@@ -378,7 +335,6 @@ def _run_app(opts: Options, args: CLIOptions, bad_lines: Sequence[BadLine] = (),
                 if getattr(args, 'session', ''):
                     args.session = ''
                 startup_sessions = tuple(create_sessions(opts, args))
-        startup_timing('Startup sessions created')
         if not _is_panel_kitten and not is_wayland():
             if opts.remember_window_position:
                 cached_workarea = tuple(tuple(x) for x in cached_values.get('monitor-workarea', ()))
@@ -415,10 +371,8 @@ def _run_app(opts: Options, args: CLIOptions, bad_lines: Sequence[BadLine] = (),
                 x=pos_x,
                 y=pos_y,
             )
-        startup_timing('First OS Window created')
         boss = Boss(opts, args, cached_values, global_shortcuts, talk_fd)
         boss.start(window_id, startup_sessions)
-        startup_timing('Boss created and started')
         if restored is not None:
             try:
                 finish_restore(restored.path)
@@ -437,18 +391,10 @@ def _run_app(opts: Options, args: CLIOptions, bad_lines: Sequence[BadLine] = (),
                 _('The startup session was invalid'),
                 _('Loading the start session file {0} failed, with error:\n{1}').format(startup_session_error[1], startup_session_error[0]),
             )
-        # Garbage collection is disabled during startup, see main() in
-        # entry_points.py. Move all objects created during startup, which are
-        # mostly long lived, out of the purview of the garbage collector, so
-        # that they are not repeatedly scanned and re-enable it.
-        gc.freeze()
-        gc.enable()
-        startup_timing('Entering the main loop')
         try:
             boss.child_monitor.main_loop()
         finally:
             boss.destroy()
-        return boss.first_window_exit_code
 
 
 class AppRunner:
@@ -458,16 +404,13 @@ class AppRunner:
         self.layer_shell_config: LayerShellConfig | None = None
         self.initial_window_size_func = initial_window_size_func
 
-    def __call__(self, opts: Options, args: CLIOptions, bad_lines: Sequence[BadLine] = (), talk_fd: int = -1) -> 'FirstWindowExitCode | None':
+    def __call__(self, opts: Options, args: CLIOptions, bad_lines: Sequence[BadLine] = (), talk_fd: int = -1) -> None:
         if theme_colors.refresh():
             theme_colors.patch_opts(opts, args.debug_rendering)
         set_options(opts, is_wayland(), args.debug_rendering, args.debug_font_fallback)
         try:
-            # Fonts are selected in a thread, while the rest of startup happens,
-            # the results are used when the first OS Window is created
-            set_font_family(opts, add_builtin_nerd_font=True, threaded=True)
-            startup_timing('Font selection started')
-            return _run_app(opts, args, bad_lines, talk_fd)
+            set_font_family(opts, add_builtin_nerd_font=True)
+            _run_app(opts, args, bad_lines, talk_fd)
         finally:
             set_options(None)
             free_font_data()  # must free font data before glfw/freetype/fontconfig/opengl etc are finalized
@@ -661,7 +604,7 @@ def set_locale() -> None:
             set_LANG_in_default_env(old_lang)
 
 
-def kitty_main(called_from_panel: bool = False) -> int:
+def kitty_main(called_from_panel: bool = False) -> None:
     running_in_kitty(True)
 
     args = sys.argv[1:]
@@ -691,10 +634,6 @@ def kitty_main(called_from_panel: bool = False) -> int:
         cli_opts.args = []
     else:
         cli_opts.args = rest
-    if cli_opts.debug_startup:
-        krd = getattr(sys, 'kitty_run_data', {})
-        set_startup_timing(krd.get('launch_time', 0), krd.get('python_initialized_time', 0))
-        startup_timing('Command line parsed')
     talk_fd = -1
     if cli_opts.single_instance:
         si_data = os.environ.pop('KITTY_SI_DATA', '')
@@ -710,11 +649,10 @@ def kitty_main(called_from_panel: bool = False) -> int:
         from kitty.client import main as client_main
 
         client_main(cli_opts.replay_commands)
-        return 0
+        return
     set_ignore_config_dir_files('NONE' in cli_opts.config)
     bad_lines: list[BadLine] = []
     opts = create_opts(cli_opts, accumulate_bad_lines=bad_lines)
-    startup_timing('Configuration loaded')
     if is_quick_access_terminal_app:
         opts.macos_hide_from_tasks = True
     setup_environment(opts, cli_opts)
@@ -737,21 +675,14 @@ def kitty_main(called_from_panel: bool = False) -> int:
     # threads. These threads must not handle the masked signals, to ensure
     # kitty can handle them. See https://github.com/kovidgoyal/kitty/issues/4636
     mask_kitty_signals_process_wide()
-    # Started after masking signals, so the thread inherits the mask
-    global slow_modules_importer
-    slow_modules_importer = Thread(target=import_slow_modules, name='ImportSlowModules', daemon=True)
-    slow_modules_importer.start()
     init_glfw(opts, cli_opts.debug_keyboard, cli_opts.debug_rendering)
-    startup_timing('GLFW initialized')
     try:
         with setup_profiling():
             # Avoid needing to launch threads to reap zombies
-            first_window_exit_code = run_app(opts, cli_opts, bad_lines, talk_fd)
+            run_app(opts, cli_opts, bad_lines, talk_fd)
     finally:
         glfw_terminate()
         cleanup_ssh_control_masters()
-    # Waited for after the GUI is shut down, so that kitty does not appear hung
-    return 0 if first_window_exit_code is None else first_window_exit_code.wait_for_exit()
 
 
 def main(called_from_panel: bool = False) -> None:
@@ -764,7 +695,7 @@ def main(called_from_panel: bool = False) -> None:
                 # the config and re-run
                 os.execl(kitten_exe(), kitten_exe(), 'quick-access-terminal')
             set_use_os_log(True)
-        exit_code = kitty_main(called_from_panel)
+        kitty_main(called_from_panel)
     except Exception:
         import traceback
 
@@ -775,5 +706,3 @@ def main(called_from_panel: bool = False) -> None:
         # we cant rely on this running during module unloading of fast_data_types as Python fails
         # to unload the module, due to reference cycles, I am guessing.
         run_at_exit_cleanup_functions()
-    if exit_code:
-        raise SystemExit(exit_code)

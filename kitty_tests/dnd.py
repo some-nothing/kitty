@@ -232,7 +232,6 @@ def client_remote_file(
     parent_handle: int = 0,
     entry_num: int = 0,
     client_id: int = 0,
-    extra_meta: str = '',
 ) -> bytes:
     """Escape code for remote file data (t=k).
 
@@ -241,11 +240,8 @@ def client_remote_file(
     *more*: whether more data follows (m= key).
     *parent_handle*: directory handle for subdirectory entries (Y= key), 0 for top-level.
     *entry_num*: 1-based entry number within the directory (y= key).
-    *extra_meta*: additional key=value pairs to add to the metadata.
     """
     meta = f'{DND_CODE};t=k:x={uri_idx}:X={item_type}'
-    if extra_meta:
-        meta += f':{extra_meta}'
     if parent_handle:
         meta += f':Y={parent_handle}:y={entry_num}'
     if more:
@@ -491,38 +487,6 @@ class TestDnDProtocol(BaseTest):
             parse_bytes(screen, client_accept(1, 'text/plain'))
             # No immediate output expected.
             self._assert_no_output(cap)
-
-    def test_drop_finish_reported_operation(self) -> None:
-        """The operation reported to the OS when a drop finishes is clamped to what the source allowed
-        and nothing is reported for a drop superseded by a newer one."""
-        from kitty.fast_data_types import GLFW_DRAG_OPERATION_COPY, GLFW_DRAG_OPERATION_MOVE, GLFW_DRAG_OPERATION_NONE
-
-        def finish(operation: int) -> bytes:
-            return _osc(f'{DND_CODE};t=r:o={operation}')
-
-        for source_ops, client_op, expected in (
-            (GLFW_DRAG_OPERATION_COPY | GLFW_DRAG_OPERATION_MOVE, 2, GLFW_DRAG_OPERATION_MOVE),
-            (GLFW_DRAG_OPERATION_COPY, 2, GLFW_DRAG_OPERATION_COPY),
-            (GLFW_DRAG_OPERATION_COPY | GLFW_DRAG_OPERATION_MOVE, 1, GLFW_DRAG_OPERATION_COPY),
-            (GLFW_DRAG_OPERATION_COPY | GLFW_DRAG_OPERATION_MOVE, 0, GLFW_DRAG_OPERATION_NONE),
-        ):
-            with self.subTest(source_ops=source_ops, client_op=client_op), dnd_test_window() as (screen, cap):
-                self._register_for_drops(screen, cap, 'text/plain')
-                dnd_test_fake_drop_event(cap.window_id, True, ['text/plain'], -2, -2, source_ops)
-                parse_bytes(screen, finish(client_op))
-                self.ae(dnd_test_probe_state(cap.window_id, 'last_drop_end_operation'), expected)
-
-        with dnd_test_window() as (screen, cap):
-            self._register_for_drops(screen, cap, 'text/plain')
-            dnd_test_fake_drop_event(cap.window_id, True, ['text/plain'], -2, -2, GLFW_DRAG_OPERATION_MOVE)
-            # A newer drop happens on another window before the client finishes the first one
-            other_os_window_id, other_window_id = dnd_test_create_fake_window()
-            try:
-                dnd_test_fake_drop_event(other_window_id, True, ['text/plain'], -2, -2, GLFW_DRAG_OPERATION_MOVE)
-                parse_bytes(screen, finish(2))
-                self.ae(dnd_test_probe_state(cap.window_id, 'last_drop_end_operation'), -1)
-            finally:
-                dnd_test_cleanup_fake_window(other_os_window_id)
 
     def test_full_drop_flow(self) -> None:
         """Complete happy-path: move → accept → drop → request → data → finish."""
@@ -954,7 +918,6 @@ class TestDnDProtocol(BaseTest):
                 r_events = [e for e in events if e['type'] == 'r']
                 self.assertTrue(r_events, 'expected t=r response for broken symlink')
                 self.assertEqual(r_events[0]['meta'].get('X'), '1', 'broken symlink response must have X=1')
-                self.assertNotIn('T', r_events[0]['meta'], 'target type of a broken symlink is unknown and must be omitted')
                 target = b''.join(e['payload'] for e in r_events if e['payload'])
                 self.ae(target, does_not_exist.encode())
 
@@ -979,7 +942,6 @@ class TestDnDProtocol(BaseTest):
                 r_events = [e for e in events if e['type'] == 'r']
                 self.assertTrue(r_events, 'expected t=r response for symlink to file')
                 self.assertEqual(r_events[0]['meta'].get('X'), '1', 'symlink to file must have X=1')
-                self.assertEqual(r_events[0]['meta'].get('T'), '1', 'symlink to file must have T=1')
                 target = b''.join(e['payload'] for e in r_events if e['payload'])
                 self.ae(target, real_file.encode())
 
@@ -1004,7 +966,6 @@ class TestDnDProtocol(BaseTest):
                 r_events = [e for e in events if e['type'] == 'r']
                 self.assertTrue(r_events, 'expected t=r response for symlink to directory')
                 self.assertEqual(r_events[0]['meta'].get('X'), '1', 'symlink to directory must have X=1')
-                self.assertEqual(r_events[0]['meta'].get('T'), '2', 'symlink to directory must have T=2')
                 target = b''.join(e['payload'] for e in r_events if e['payload'])
                 self.ae(target, real_dir.encode())
 
@@ -1261,8 +1222,6 @@ class TestDnDProtocol(BaseTest):
                 self.assertTrue(r_events, 'expected t=r response for symlink')
                 # Check X=1 flag indicating symlink
                 self.assertEqual(r_events[0]['meta'].get('X'), '1', 'symlink response must have X=1')
-                # Relative target resolved against the link's directory is a file
-                self.assertEqual(r_events[0]['meta'].get('T'), '1', 'symlink to file must have T=1')
                 # Payload should be the symlink target
                 target = b''.join(e['payload'] for e in r_events if e['payload'])
                 self.ae(target, b'real.txt')
@@ -1295,8 +1254,6 @@ class TestDnDProtocol(BaseTest):
                 r_events = [e for e in events if e['type'] == 'r']
                 self.assertTrue(r_events, 'expected t=r response for dir symlink')
                 self.assertEqual(r_events[0]['meta'].get('X'), '1')
-                # Relative target resolved against the link's directory is a directory
-                self.assertEqual(r_events[0]['meta'].get('T'), '2', 'symlink to directory must have T=2')
                 target = b''.join(e['payload'] for e in r_events if e['payload'])
                 self.ae(target, b'subdir')
 
@@ -1486,7 +1443,6 @@ class TestDnDProtocol(BaseTest):
                 r_events = [e for e in events if e['type'] == 'r']
                 self.assertTrue(r_events, 'top-level symlink to file should be transmitted as symlink')
                 self.assertEqual(r_events[0]['meta'].get('X'), '1', 'top-level symlink to file must have X=1')
-                self.assertEqual(r_events[0]['meta'].get('T'), '1', 'top-level symlink to file must have T=1')
                 target = b''.join(e['payload'] for e in r_events if e['payload'])
                 self.ae(target, real.encode())
 
@@ -1511,7 +1467,6 @@ class TestDnDProtocol(BaseTest):
                 r_events = [e for e in events if e['type'] == 'r']
                 self.assertTrue(r_events, 'top-level symlink to dir should be transmitted as symlink')
                 self.assertEqual(r_events[0]['meta'].get('X'), '1', 'top-level symlink to directory must have X=1')
-                self.assertEqual(r_events[0]['meta'].get('T'), '2', 'top-level symlink to directory must have T=2')
                 target = b''.join(e['payload'] for e in r_events if e['payload'])
                 self.ae(target, sub.encode())
 
@@ -2511,32 +2466,6 @@ class TestDnDProtocol(BaseTest):
             self._assert_no_output(cap)
             self.assert_drag_data_complete(cap)
 
-    def test_remote_drag_symlink_with_target_type(self) -> None:
-        """Symlinks sent via t=k with the T key are accepted, at top level and in directories.
-
-        kitty does not need the type of the target to create symlinks so it only
-        has to accept escape codes carrying the key, which older versions did not.
-        """
-        import os
-
-        uri_list = b'file:///home/user/link\r\nfile:///home/user/dir/\r\n'
-        with dnd_test_window() as (screen, cap):
-            self._setup_remote_drag(screen, cap, uri_list)
-            b64 = standard_b64encode(b'../target').decode()
-            parse_bytes(screen, client_remote_file(1, b64, item_type=1, extra_meta='T=2'))
-            parse_bytes(screen, client_remote_file(1, '', item_type=1, extra_meta='T=2'))
-            parse_bytes(screen, client_remote_file(2, standard_b64encode(b'child').decode(), item_type=2))
-            parse_bytes(screen, client_remote_file(2, '', item_type=2))
-            b64 = standard_b64encode(b'file.txt').decode()
-            parse_bytes(screen, client_remote_file(2, b64, item_type=1, parent_handle=2, entry_num=1, extra_meta='T=1'))
-            parse_bytes(screen, client_remote_file(2, '', item_type=1, parent_handle=2, entry_num=1, extra_meta='T=1'))
-            self._assert_no_output(cap)
-            self.assert_drag_data_complete(cap)
-            link = dnd_test_probe_state(cap.window_id, 'drag_remote_item_path:0')
-            self.ae(os.readlink(link), '../target')
-            dir_path = dnd_test_probe_state(cap.window_id, 'drag_remote_item_path:1')
-            self.ae(os.readlink(os.path.join(dir_path, 'child')), 'file.txt')
-
     def test_remote_drag_single_directory(self) -> None:
         """Transfer a directory with entries via t=k with X=handle (>1)."""
         uri_list = b'file:///home/user/mydir\r\n'
@@ -3356,30 +3285,6 @@ class TestDnDProtocol(BaseTest):
             self.ae(events[0]['type'], 'e')
             self.ae(events[0]['meta'].get('x'), '4')  # FINISHED = type+1 = 4
             self.ae(events[0]['meta'].get('y'), '0')  # was_canceled = 0
-            self.assertNotIn('o', events[0]['meta'])  # final action not confirmed
-
-    def test_drag_notify_finished_final_action(self) -> None:
-        """drag_notify FINISHED reports the final action only when confirmed by the drop target."""
-        from kitty.fast_data_types import GLFW_DRAG_OPERATION_COPY, GLFW_DRAG_OPERATION_GENERIC, GLFW_DRAG_OPERATION_MOVE, GLFW_DRAG_OPERATION_NONE
-
-        DRAG_NOTIFY_FINISHED = 3
-
-        for final_action, was_canceled, expected in (
-            (GLFW_DRAG_OPERATION_MOVE, 0, '2'),
-            (GLFW_DRAG_OPERATION_COPY, 0, '1'),
-            (GLFW_DRAG_OPERATION_GENERIC, 0, '1'),
-            (GLFW_DRAG_OPERATION_NONE, 0, '0'),
-            (GLFW_DRAG_OPERATION_MOVE, 1, None),
-        ):
-            with self.subTest(final_action=final_action, was_canceled=was_canceled), dnd_test_window() as (screen, cap):
-                self._setup_drag_offer(screen, cap, 'text/plain')
-                dnd_test_force_drag_dropped(cap.window_id)
-                dnd_test_drag_notify(cap.window_id, DRAG_NOTIFY_FINISHED, '', 0, was_canceled, final_action)
-                events = self._get_events(cap)
-                self.assertEqual(len(events), 1, events)
-                self.ae(events[0]['meta'].get('x'), '4')
-                self.ae(events[0]['meta'].get('y'), str(was_canceled))
-                self.ae(events[0]['meta'].get('o'), expected)
 
     def test_remote_drag_children_freed_on_cleanup(self) -> None:
         """Remote drag with directories properly frees the children array on cleanup."""
@@ -3418,14 +3323,14 @@ class TestDnDProtocol(BaseTest):
     # ---- query tests --------------------------------------------------------
 
     def test_query_response(self) -> None:
-        """Sending t=q without a client_id yields a t=q response advertising optional features."""
+        """Sending t=q without a client_id yields a t=q response with no payload."""
         with dnd_test_window() as (screen, cap):
             parse_bytes(screen, client_query())
             events = self._get_events(cap)
             self.assertEqual(len(events), 1, events)
             ev = events[0]
             self.ae(ev['type'], 'q')
-            self.ae(ev['payload'], b'T=1')
+            self.ae(ev['payload'], b'')
             self.assertNotIn('i', ev['meta'])
 
     def test_query_response_with_client_id(self) -> None:
@@ -3438,41 +3343,7 @@ class TestDnDProtocol(BaseTest):
             ev = events[0]
             self.ae(ev['type'], 'q')
             self.ae(ev['meta'].get('i'), str(client_id))
-            self.ae(ev['payload'], b'T=1')
-
-    def test_unknown_keys_are_ignored(self) -> None:
-        """Unknown metadata keys, with any value, are skipped and the rest of the escape code is processed."""
-        with dnd_test_window() as (screen, cap):
-            # Unknown keys before, between and after known keys, including empty
-            # and non-numeric values and one right before the payload separator
-            parse_bytes(screen, _osc(f'{DND_CODE};Z=abc:t=q:W=:i=5:V=1-x'))
-            events = self._get_events(cap)
-            self.assertEqual(len(events), 1, events)
-            self.ae(events[0]['type'], 'q')
-            self.ae(events[0]['meta'].get('i'), '5')
-            parse_bytes(screen, _osc(f'{DND_CODE};t=q:Z=xyz;'))
-            events = self._get_events(cap)
-            self.assertEqual(len(events), 1, events)
-            self.ae(events[0]['type'], 'q')
-
-    def test_query_during_chunked_transfer(self) -> None:
-        """A query sent while a chunked transfer is in progress is answered without disturbing the transfer."""
-        with dnd_test_window() as (screen, cap):
-            parse_bytes(screen, client_drag_register())
-            parse_bytes(screen, client_drag_offer_mimes(1, 'text/plain ', more=True))
-            self._assert_no_output(cap)
-            parse_bytes(screen, client_query(9))
-            events = self._get_events(cap)
-            self.assertEqual(len(events), 1, events)
-            self.ae(events[0]['type'], 'q')
-            self.ae(events[0]['meta'].get('i'), '9')
-            self.ae(events[0]['payload'], b'T=1')
-            # The chunked MIME offer continues and both MIME types are offered
-            parse_bytes(screen, _osc(f'{DND_CODE};m=0;text/html'))
-            self._assert_no_output(cap)
-            for idx, data in enumerate((b'plain', b'html')):
-                parse_bytes(screen, client_drag_pre_send(idx, standard_b64encode(data).decode()))
-                self._assert_no_output(cap)
+            self.ae(ev['payload'], b'')
 
     def test_query_works_without_registration(self) -> None:
         """A query can be issued even without registering for drops."""

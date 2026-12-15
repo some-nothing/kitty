@@ -785,15 +785,41 @@ convert_from_opts_drag_threshold(PyObject *py_opts, Options *opts) {
 }
 
 static void
-convert_from_python_render_interval(PyObject *val, Options *opts) {
-    render_interval(val, opts);
+convert_from_python_repaint_delay(PyObject *val, Options *opts) {
+    opts->repaint_delay = parse_ms_long_to_monotonic_t(val);
 }
 
 static void
-convert_from_opts_render_interval(PyObject *py_opts, Options *opts) {
-    PyObject *ret = PyObject_GetAttrString(py_opts, "render_interval");
+convert_from_opts_repaint_delay(PyObject *py_opts, Options *opts) {
+    PyObject *ret = PyObject_GetAttrString(py_opts, "repaint_delay");
     if (ret == NULL) return;
-    convert_from_python_render_interval(ret, opts);
+    convert_from_python_repaint_delay(ret, opts);
+    Py_DECREF(ret);
+}
+
+static void
+convert_from_python_input_delay(PyObject *val, Options *opts) {
+    opts->input_delay = parse_ms_long_to_monotonic_t(val);
+}
+
+static void
+convert_from_opts_input_delay(PyObject *py_opts, Options *opts) {
+    PyObject *ret = PyObject_GetAttrString(py_opts, "input_delay");
+    if (ret == NULL) return;
+    convert_from_python_input_delay(ret, opts);
+    Py_DECREF(ret);
+}
+
+static void
+convert_from_python_sync_to_monitor(PyObject *val, Options *opts) {
+    opts->sync_to_monitor = PyObject_IsTrue(val);
+}
+
+static void
+convert_from_opts_sync_to_monitor(PyObject *py_opts, Options *opts) {
+    PyObject *ret = PyObject_GetAttrString(py_opts, "sync_to_monitor");
+    if (ret == NULL) return;
+    convert_from_python_sync_to_monitor(ret, opts);
     Py_DECREF(ret);
 }
 
@@ -1028,19 +1054,6 @@ convert_from_opts_resize_in_steps(PyObject *py_opts, Options *opts) {
     PyObject *ret = PyObject_GetAttrString(py_opts, "resize_in_steps");
     if (ret == NULL) return;
     convert_from_python_resize_in_steps(ret, opts);
-    Py_DECREF(ret);
-}
-
-static void
-convert_from_python_confirm_quit_on_logout(PyObject *val, Options *opts) {
-    opts->confirm_quit_on_logout = PyObject_IsTrue(val);
-}
-
-static void
-convert_from_opts_confirm_quit_on_logout(PyObject *py_opts, Options *opts) {
-    PyObject *ret = PyObject_GetAttrString(py_opts, "confirm_quit_on_logout");
-    if (ret == NULL) return;
-    convert_from_python_confirm_quit_on_logout(ret, opts);
     Py_DECREF(ret);
 }
 
@@ -1552,19 +1565,6 @@ convert_from_opts_macos_colorspace(PyObject *py_opts, Options *opts) {
 }
 
 static void
-convert_from_python_ime_preedit_style(PyObject *val, Options *opts) {
-    ime_preedit_style(val, opts);
-}
-
-static void
-convert_from_opts_ime_preedit_style(PyObject *py_opts, Options *opts) {
-    PyObject *ret = PyObject_GetAttrString(py_opts, "ime_preedit_style");
-    if (ret == NULL) return;
-    convert_from_python_ime_preedit_style(ret, opts);
-    Py_DECREF(ret);
-}
-
-static void
 convert_from_python_wayland_enable_ime(PyObject *val, Options *opts) {
     opts->wayland_enable_ime = PyObject_IsTrue(val);
 }
@@ -1712,7 +1712,11 @@ convert_opts_from_python_opts(PyObject *py_opts, Options *opts) {
     if (PyErr_Occurred()) return false;
     convert_from_opts_drag_threshold(py_opts, opts);
     if (PyErr_Occurred()) return false;
-    convert_from_opts_render_interval(py_opts, opts);
+    convert_from_opts_repaint_delay(py_opts, opts);
+    if (PyErr_Occurred()) return false;
+    convert_from_opts_input_delay(py_opts, opts);
+    if (PyErr_Occurred()) return false;
+    convert_from_opts_sync_to_monitor(py_opts, opts);
     if (PyErr_Occurred()) return false;
     convert_from_opts_enable_audio_bell(py_opts, opts);
     if (PyErr_Occurred()) return false;
@@ -1749,8 +1753,6 @@ convert_opts_from_python_opts(PyObject *py_opts, Options *opts) {
     convert_from_opts_resize_debounce_time(py_opts, opts);
     if (PyErr_Occurred()) return false;
     convert_from_opts_resize_in_steps(py_opts, opts);
-    if (PyErr_Occurred()) return false;
-    convert_from_opts_confirm_quit_on_logout(py_opts, opts);
     if (PyErr_Occurred()) return false;
     convert_from_opts_window_drag_tolerance(py_opts, opts);
     if (PyErr_Occurred()) return false;
@@ -1829,8 +1831,6 @@ convert_opts_from_python_opts(PyObject *py_opts, Options *opts) {
     convert_from_opts_macos_menubar_title_max_length(py_opts, opts);
     if (PyErr_Occurred()) return false;
     convert_from_opts_macos_colorspace(py_opts, opts);
-    if (PyErr_Occurred()) return false;
-    convert_from_opts_ime_preedit_style(py_opts, opts);
     if (PyErr_Occurred()) return false;
     convert_from_opts_wayland_enable_ime(py_opts, opts);
     if (PyErr_Occurred()) return false;

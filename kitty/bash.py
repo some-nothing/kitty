@@ -34,9 +34,7 @@ def parse_modern_bash_env(text: str) -> dict[str, str]:
     for line in text.splitlines():
         idx = line.find('=')
         if idx < 0:
-            # An exported variable without a value, such as OLDPWD before
-            # the first cd, is output as: declare -x NAME
-            continue
+            break
         key = line[:idx].rpartition(' ')[2]
         val = line[idx + 1 :]
         if val.startswith('"'):

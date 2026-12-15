@@ -25,21 +25,7 @@ from kitty.fast_data_types import ChildMonitor, Region, Screen, safe_pipe, set_o
 from kitty.utils import read_screen_size
 
 BENCHMARK_WINDOW_ID = 1
-PARSING_BENCHMARKS = (
-    'ascii',
-    'unicode',
-    'indic',
-    'scrollback',
-    'render',
-    'bidi',
-    'unique_unicode',
-    'csi',
-    'images',
-    'long_escape_codes',
-    'truecolor_text',
-    'palette16_text',
-    'halfblocks',
-)
+PARSING_BENCHMARKS = ('ascii', 'unicode', 'unique_unicode', 'csi', 'images', 'long_escape_codes')
 ALL_BENCHMARKS = PARSING_BENCHMARKS + ('tab_bar',)
 TAB_BAR_STYLES = ('fade', 'separator', 'powerline', 'slant')
 TAB_BAR_NUM_TABS = (10, 50, 200)
@@ -105,6 +91,7 @@ def run_perf_reports(perf_exe: str) -> None:
 
 def run_parsing_benchmark(
     benchmarks: tuple[str, ...] = PARSING_BENCHMARKS,
+    with_scrollback: bool = True,
     cell_width: int = 10,
     cell_height: int = 20,
     scrollback: int = 20000,
@@ -118,7 +105,11 @@ def run_parsing_benchmark(
         columns, rows = 80, 25
     child_pid, master_fd = fork()
     is_child = child_pid == CHILD
-    argv = [kitten_exe(), '__benchmark__']
+    # we add render as we aren't rendering anyway and it means the synchronized
+    # escape codes are no longer needed.
+    argv = [kitten_exe(), '__benchmark__', '--render']
+    if with_scrollback:
+        argv.append('--with-scrollback')
     if repetitions is not None:
         argv.extend(['--repetitions', str(repetitions)])
     argv.extend(benchmarks)
@@ -290,6 +281,13 @@ def main() -> None:
         help=f'Benchmarks to run (default: all). Choose from: {", ".join(ALL_BENCHMARKS)}',
     )
     p.add_argument(
+        '--with-scrollback',
+        dest='with_scrollback',
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help='Use the main screen instead of the alt screen so scrollback speed is also tested (default: enabled)',
+    )
+    p.add_argument(
         '--perf',
         action='store_true',
         default=False,
@@ -306,17 +304,11 @@ def main() -> None:
         help='After --perf recording, print call-graph hotspots and per-process CPU breakdown to stdout (default: only print path to raw data)',
     )
     p.add_argument(
-        '--engine',
-        choices=('c', 'go-screen', 'go-noop'),
-        default='c',
-        help='What handles the data: the C parser and Screen of kitty, the Go parser and Screen of tools/vt, or the Go parser with a handler that does nothing',
-    )
-    p.add_argument(
         '--repetitions',
         type=int,
         default=None,
         metavar='N',
-        help='Number of repetitions of each benchmark (default: kitten default of 500, for tab_bar it depends on the number of tabs)',
+        help='Number of repetitions of each benchmark (default: kitten default of 100, for tab_bar it depends on the number of tabs)',
     )
     p.add_argument(
         '--compare-with',
@@ -334,19 +326,9 @@ def main() -> None:
             exec_under_perf(perf_exe, print_report=args.perf_report)
             return
 
-    if args.engine != 'c':
-        # The tab_bar benchmark does not use the parser, so the engine has nothing to do with it
-        if 'tab_bar' in args.benchmarks:
-            p.error(f'The tab_bar benchmark cannot be run with --engine {args.engine}, run it with --engine c')
-        if args.compare_with:
-            p.error(f'--compare-with is only for the tab_bar benchmark, which cannot be run with --engine {args.engine}')
-        argv = [kitten_exe(), '__benchmark_vt__', '--engine', args.engine.partition('-')[2]]
-        if args.repetitions is not None:
-            argv.extend(['--repetitions', str(args.repetitions)])
-        os.execv(argv[0], argv + args.benchmarks)
     benchmarks = tuple(args.benchmarks) if args.benchmarks else ALL_BENCHMARKS
     if parsing_benchmarks := tuple(b for b in benchmarks if b in PARSING_BENCHMARKS):
-        run_parsing_benchmark(benchmarks=parsing_benchmarks, repetitions=args.repetitions)
+        run_parsing_benchmark(benchmarks=parsing_benchmarks, with_scrollback=args.with_scrollback, repetitions=args.repetitions)
     if 'tab_bar' in benchmarks:
         run_tab_bar_benchmark(compare_with=args.compare_with, repetitions=args.repetitions)
 

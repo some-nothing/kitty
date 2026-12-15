@@ -35,6 +35,7 @@
 #include <assert.h>
 
 #include <IOKit/graphics/IOGraphicsLib.h>
+#include <CoreVideo/CVBase.h>
 #include <ApplicationServices/ApplicationServices.h>
 
 
@@ -42,11 +43,14 @@
 //
 static char *
 getDisplayName(CGDirectDisplayID displayID, NSScreen *screen) {
-    // IOKit doesn't work on Apple Silicon anymore, so use
-    // -[NSScreen localizedName] and fall back to IOKit if there is no screen.
+    // IOKit doesn't work on Apple Silicon anymore
+    // Luckily, 10.15 introduced -[NSScreen localizedName].
+    // Use it if available, and fall back to IOKit otherwise.
     if (screen) {
-        NSString *name = screen.localizedName;
-        if (name) { return _glfw_strdup([name UTF8String]); }
+        if ([screen respondsToSelector:@selector(localizedName)]) {
+            NSString *name = [screen valueForKey:@"localizedName"];
+            if (name) { return _glfw_strdup([name UTF8String]); }
+        }
     }
     io_iterator_t it;
     io_service_t service;
@@ -59,8 +63,6 @@ getDisplayName(CGDirectDisplayID displayID, NSScreen *screen) {
 
     while ((service = IOIteratorNext(it)) != 0) {
         info = IODisplayCreateInfoDictionary(service, kIODisplayOnlyPreferredName);
-        IOObjectRelease(service);
-        if (!info) continue;
 
         CFNumberRef vendorIDRef = CFDictionaryGetValue(info, CFSTR(kDisplayVendorID));
         CFNumberRef productIDRef = CFDictionaryGetValue(info, CFSTR(kDisplayProductID));
@@ -217,23 +219,16 @@ getFallbackRefreshRate(CGDirectDisplayID displayID) {
 
     while ((service = IOIteratorNext(it)) != 0) {
         const CFNumberRef indexRef = IORegistryEntryCreateCFProperty(service, CFSTR("IOFramebufferOpenGLIndex"), kCFAllocatorDefault, kNilOptions);
-        if (!indexRef) {
-            IOObjectRelease(service);
-            continue;
-        }
+        if (!indexRef) continue;
 
         uint32_t index = 0;
         CFNumberGetValue(indexRef, kCFNumberIntType, &index);
         CFRelease(indexRef);
 
-        if (CGOpenGLDisplayMaskToDisplayID(1 << index) != displayID) {
-            IOObjectRelease(service);
-            continue;
-        }
+        if (CGOpenGLDisplayMaskToDisplayID(1 << index) != displayID) continue;
 
         const CFNumberRef clockRef = IORegistryEntryCreateCFProperty(service, CFSTR("IOFBCurrentPixelClock"), kCFAllocatorDefault, kNilOptions);
         const CFNumberRef countRef = IORegistryEntryCreateCFProperty(service, CFSTR("IOFBCurrentPixelCount"), kCFAllocatorDefault, kNilOptions);
-        IOObjectRelease(service);
 
         uint32_t clock = 0, count = 0;
 
@@ -413,7 +408,6 @@ _glfwPlatformGetMonitorPos(_GLFWmonitor *monitor, int *xpos, int *ypos) {
 
 void
 _glfwPlatformGetMonitorContentScale(_GLFWmonitor *monitor, float *xscale, float *yscale) {
-    GLFW_GUARD_BEGIN;
     if (!refreshMonitorScreen(monitor)) return;
 
     const NSRect points = [monitor->ns.screen frame];
@@ -421,12 +415,10 @@ _glfwPlatformGetMonitorContentScale(_GLFWmonitor *monitor, float *xscale, float 
 
     if (xscale) *xscale = (float)(pixels.size.width / points.size.width);
     if (yscale) *yscale = (float)(pixels.size.height / points.size.height);
-    GLFW_GUARD_END();
 }
 
 void
 _glfwPlatformGetMonitorWorkarea(_GLFWmonitor *monitor, int *xpos, int *ypos, int *width, int *height) {
-    GLFW_GUARD_BEGIN;
     if (!refreshMonitorScreen(monitor)) return;
 
     const NSRect frameRect = [monitor->ns.screen visibleFrame];
@@ -435,12 +427,10 @@ _glfwPlatformGetMonitorWorkarea(_GLFWmonitor *monitor, int *xpos, int *ypos, int
     if (ypos) *ypos = (int)_glfwTransformYNS(frameRect.origin.y + frameRect.size.height - 1);
     if (width) *width = (int)frameRect.size.width;
     if (height) *height = (int)frameRect.size.height;
-    GLFW_GUARD_END();
 }
 
 GLFWvidmode *
 _glfwPlatformGetVideoModes(_GLFWmonitor *monitor, int *count) {
-    GLFW_GUARD_BEGIN;
     *count = 0;
 
     CFArrayRef modes = CGDisplayCopyAllDisplayModes(monitor->ns.displayID, NULL);
@@ -467,12 +457,10 @@ _glfwPlatformGetVideoModes(_GLFWmonitor *monitor, int *count) {
 
     CFRelease(modes);
     return result;
-    GLFW_GUARD_END(NULL);
 }
 
 bool
 _glfwPlatformGetVideoMode(_GLFWmonitor *monitor, GLFWvidmode *mode) {
-    GLFW_GUARD_BEGIN;
     CGDisplayModeRef native = CGDisplayCopyDisplayMode(monitor->ns.displayID);
     if (!native) {
         _glfwInputError(GLFW_PLATFORM_ERROR, "Cocoa: Failed to query display mode");
@@ -481,12 +469,10 @@ _glfwPlatformGetVideoMode(_GLFWmonitor *monitor, GLFWvidmode *mode) {
     *mode = vidmodeFromCGDisplayMode(native, monitor->ns.fallbackRefreshRate);
     CGDisplayModeRelease(native);
     return true;
-    GLFW_GUARD_END(false);
 }
 
 bool
 _glfwPlatformGetGammaRamp(_GLFWmonitor *monitor, GLFWgammaramp *ramp) {
-    GLFW_GUARD_BEGIN;
     uint32_t size = CGDisplayGammaTableCapacity(monitor->ns.displayID);
     CGGammaValue *values = calloc(size * 3, sizeof(CGGammaValue));
 
@@ -502,12 +488,10 @@ _glfwPlatformGetGammaRamp(_GLFWmonitor *monitor, GLFWgammaramp *ramp) {
 
     free(values);
     return true;
-    GLFW_GUARD_END(false);
 }
 
 void
 _glfwPlatformSetGammaRamp(_GLFWmonitor *monitor, const GLFWgammaramp *ramp) {
-    GLFW_GUARD_BEGIN;
     CGGammaValue *values = calloc(ramp->size * 3, sizeof(CGGammaValue));
 
     for (unsigned int i = 0; i < ramp->size; i++) {
@@ -519,7 +503,6 @@ _glfwPlatformSetGammaRamp(_GLFWmonitor *monitor, const GLFWgammaramp *ramp) {
     CGSetDisplayTransferByTable(monitor->ns.displayID, ramp->size, values, values + ramp->size, values + ramp->size * 2);
 
     free(values);
-    GLFW_GUARD_END();
 }
 
 

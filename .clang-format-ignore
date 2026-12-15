@@ -1,6 +1,6 @@
 *_generated.*
 *-generated.*
-gpu/opengl/gl-wrapper.*
+kitty/gl-wrapper.*
 kitty/srgb_gamma.*
 kitty/glfw-wrapper.*
 kitty/rowcolumn-diacritics.c

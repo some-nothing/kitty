@@ -5,14 +5,14 @@ from collections.abc import Callable, Generator, Iterable, Iterator, Sequence
 from copy import copy, deepcopy
 from enum import Enum
 from functools import partial
-from itertools import chain, repeat
+from itertools import repeat
 from math import ceil, isfinite
 from typing import Any, ClassVar, NamedTuple, cast
 
 from kitty.borders import BorderColor
 from kitty.fast_data_types import BOTTOM_EDGE, RIGHT_EDGE, Region, get_options, set_active_window, viewport_for_window
 from kitty.options.types import Options
-from kitty.types import DockEdge, DockSpec, Edges, FloatSpec, NeighborsMap, WindowGeometry, WindowMapper, WindowResizeDragData, dock_edges, opposite_dock_edge
+from kitty.types import DockEdge, DockSpec, Edges, NeighborsMap, WindowGeometry, WindowMapper, WindowResizeDragData, dock_edges, opposite_dock_edge
 from kitty.typing_compat import EdgeLiteral, WindowType
 from kitty.window_list import WindowGroup, WindowList, collapsed_margin
 
@@ -300,50 +300,6 @@ def carve_docks(area: Region, docks: Iterable[WindowGroup], cell_width: int, cel
     return region(left, top, right - left, bottom - top), placements
 
 
-def float_region(area: Region, group: WindowGroup, cell_width: int, cell_height: int, spec: FloatSpec | None = None) -> Region:
-    """
-    The region, including decorations, occupied by a floating group within
-    area. Sizes in cells are for the content, with the decorations, including
-    any title bar, added.
-    Percentages include the decorations. The region is shrunk to fit area,
-    keeping at least one cell, and moved so that it lies inside area, if possible.
-    If spec is specified it is used instead of the spec of group.
-    """
-    if spec is None:
-        spec = group.floating
-    if spec is None or area.width < 1 or area.height < 1:
-        return region(area.left, area.top, 0, 0)
-    xdec = group.decoration('left') + group.decoration('right')
-    ydec = group.decoration('top') + group.decoration('bottom')
-    if spec.title_bar:
-        # The title bar row is not part of the content
-        ydec += cell_height
-
-    def size(val: float, is_percent: bool, total: int, cell: int, dec: int) -> int:
-        wanted = int(total * val / 100) if is_percent else int(val) * cell + dec
-        return max(min(cell + dec, total), min(wanted, total))
-
-    width = size(spec.width, spec.width_is_percent, area.width, cell_width, xdec)
-    height = size(spec.height, spec.height_is_percent, area.height, cell_height, ydec)
-    anchor = spec.anchor
-    if 'left' in anchor:
-        left = area.left
-    elif 'right' in anchor:
-        left = area.left + area.width - width
-    else:
-        left = area.left + (area.width - width) // 2
-    if anchor.startswith('top'):
-        top = area.top
-    elif anchor.startswith('bottom'):
-        top = area.top + area.height - height
-    else:
-        top = area.top + (area.height - height) // 2
-    dx, dy = group.float_drag_offset
-    left = max(area.left, min(left + round(spec.x_offset * cell_width) + dx, area.left + area.width - width))
-    top = max(area.top, min(top + round(spec.y_offset * cell_height) + dy, area.top + area.height - height))
-    return region(left, top, width, height)
-
-
 def safe_increment_bias(old_val: float, increment: float = 0) -> float:
     return max(0.1, min(old_val + increment, 0.9))
 
@@ -537,11 +493,10 @@ class Layout:
         """
         Like neighbors_for_window() but also works for docked windows and takes
         docks into account. A docked group is a neighbor of the group it is
-        docked to and of the docks next to it at the same edge. Floating groups
-        have no neighbors.
+        docked to and of the docks next to it at the same edge.
         """
         group = all_windows.group_for_window(window)
-        if group is None or group.floating is not None:
+        if group is None:
             return {}
         if group.dock is None:
             return self._neighbors_with_docks(window, group, all_windows)
@@ -595,7 +550,7 @@ class Layout:
         return ans
 
     def move_window(self, all_windows: WindowList, delta: int = 1) -> bool:
-        if all_windows.num_groups < 2 or not delta or all_windows.active_attached is not None:
+        if all_windows.num_groups < 2 or not delta or all_windows.active_dock is not None:
             return False
 
         return all_windows.move_window_group(by=delta)
@@ -620,7 +575,7 @@ class Layout:
         """
         src_wg = all_windows.group_for_window(window)
         dest_wg = all_windows.group_for_window(next_to)
-        if src_wg is None or dest_wg is None or src_wg.id == dest_wg.id or src_wg.is_attached or dest_wg.is_attached:
+        if src_wg is None or dest_wg is None or src_wg.id == dest_wg.id or src_wg.dock is not None or dest_wg.dock is not None:
             return
         all_windows.set_active_window_group_for(window)
         if self.drag_overlay_mode in (DragOverlayMode.axis_x, DragOverlayMode.axis_y):
@@ -632,14 +587,15 @@ class Layout:
     def insert_window_next_to_changes_layout(
         self,
         all_windows: WindowList,
-        src_wg: WindowGroup,
-        dest_wg: WindowGroup,
+        window: WindowType,
+        next_to: WindowType,
         horizontal: bool,
         after: bool,
     ) -> bool:
-        """Whether inserting src_wg next to dest_wg would change the layout. Both groups must be
-        groups of all_windows, as returned by all_windows.group_for_window()."""
-        if src_wg.id == dest_wg.id or src_wg.is_attached or dest_wg.is_attached:
+        "Whether insert_window_next_to() with these arguments would change the layout"
+        src_wg = all_windows.group_for_window(window)
+        dest_wg = all_windows.group_for_window(next_to)
+        if src_wg is None or dest_wg is None or src_wg.id == dest_wg.id or src_wg.dock is not None or dest_wg.dock is not None:
             return False
         if self.drag_overlay_mode in (DragOverlayMode.axis_x, DragOverlayMode.axis_y):
             # Inserting a group on the side of its neighbour it is already on keeps the order
@@ -659,10 +615,9 @@ class Layout:
         dock: DockSpec | None = None,
         dock_owner: WindowGroup | None = None,
         os_window_dock: bool = False,
-        floating: FloatSpec | None = None,
     ) -> WindowType | None:
-        if dock is not None or floating is not None:
-            all_windows.add_window(window, dock=dock, dock_owner=dock_owner, os_window_dock=os_window_dock, floating=floating)
+        if dock is not None:
+            all_windows.add_window(window, dock=dock, dock_owner=dock_owner, os_window_dock=os_window_dock)
             return None
         if overlay_for is not None:
             underlay = all_windows.id_map.get(overlay_for)
@@ -727,17 +682,6 @@ class Layout:
             for dock in group.docks:
                 for window in dock:
                     window.set_visible_in_layout(owner_is_visible and window.id == dock.active_window_id)
-        # Floats are visible when what they float over is, unless hidden
-        for f in chain(all_windows.tab_floats, all_windows.hosted_os_window_floats()):
-            shown = f.floating is not None and not f.floating.hidden
-            for window in f:
-                window.set_visible_in_layout(shown and window.id == f.active_window_id)
-        for group in all_windows.groups:
-            owner_is_visible = group.is_visible_in_layout
-            for f in group.floats:
-                shown = owner_is_visible and f.floating is not None and not f.floating.hidden
-                for window in f:
-                    window.set_visible_in_layout(shown and window.id == f.active_window_id)
         for dock in all_windows.orphaned_docks:
             for window in dock:
                 window.set_visible_in_layout(False)
@@ -793,18 +737,13 @@ class Layout:
         for wg in all_windows.iter_dock_groups():
             for w in wg.windows:
                 w.show_title_bar = False
-        for wg in all_windows.iter_float_groups():
-            for w in wg.windows:
-                w.show_title_bar = wg.floating is not None and wg.floating.title_bar
         if all_windows.groups:
             self.do_layout(all_windows)
         self.layout_docks(all_windows)
-        self.layout_floats(all_windows)
         # Computed from the final geometry of the windows, as it can differ
         # from what the layout gave them, see WindowGroup.set_content_geometry()
         self.blank_rects = list(self.collapsed_margin_rects)
-        # Floating windows draw their own blank areas, over the other windows, see Borders
-        for group in chain(all_windows.iter_all_layoutable_groups(only_visible=True), all_windows.iter_dock_groups(only_visible=True)):
+        for group in all_windows.iter_visible_groups():
             if (geom := group.geometry) is not None:
                 self.blank_rects.extend(blank_rects_for_window(geom))
 
@@ -816,84 +755,6 @@ class Layout:
         for group in all_windows.groups:
             if group.docks and (geom := group.allocated_geometry) is not None:
                 self.dock_into_group(group, geom)
-
-    def layout_floats(self, all_windows: WindowList) -> None:
-        "Place the floating groups, the OS window floats over the whole central area, the tab floats over the area inside the OS window docks"
-        for f in (os_window_floats := all_windows.hosted_os_window_floats()):
-            self.layout_floating_group(f, self.os_window_dock_area, os_window_floats)
-        for f in all_windows.tab_floats:
-            self.layout_floating_group(f, self.tab_dock_area, all_windows.tab_floats)
-        for group in all_windows.groups:
-            if group.floats and (geom := group.allocated_geometry) is not None:
-                area = outer_region_of(geom)
-                for f in group.floats:
-                    self.layout_floating_group(f, area, group.floats)
-
-    def cascade_float(self, group: WindowGroup, area: Region, container: Sequence[WindowGroup]) -> None:
-        """
-        Move a floating group that uses the cascade setting, and is placed exactly
-        over another shown float in its container, by the fewest cascade steps
-        that place it somewhere free, by changing the offset in its spec. If
-        there is no room left in area to move it, it is left where it is.
-        """
-        spec = group.floating
-        cw, ch = lgd.cell_width, lgd.cell_height
-        # The search below needs every cascade step to eventually move the
-        # float to the edge of a non-empty area
-        if spec is None or spec.cascade == (0, 0) or area.width < 1 or area.height < 1 or cw < 1 or ch < 1:
-            return
-
-        def region_at(steps: int) -> Region:
-            return float_region(area, group, cw, ch, spec.cascaded(steps))
-
-        # Floats still waiting to be cascaded make way for this one, so that
-        # floats added before a layout are cascaded in order
-        occupied = {
-            float_region(area, f, cw, ch) for f in container if f is not group and f.floating is not None and not f.floating.hidden and not f.cascade_pending
-        }
-        current = float_region(area, group, cw, ch)
-        if current not in occupied:
-            return
-
-        dx, dy = spec.cascade_step
-        last_left, last_top = current.left, current.top
-        if dx:
-            last_left = area.left + area.width - current.width if dx > 0 else area.left
-        if dy:
-            last_top = area.top + area.height - current.height if dy > 0 else area.top
-
-        # Each axis moves monotonically toward its edge. Clamping and rounding
-        # can keep several steps at the same position, so search for the first
-        # step that changes it before checking whether the new position is free.
-        steps = 0
-        while (current.left, current.top) != (last_left, last_top):
-            lo, hi = steps, steps + 1
-            while (next_region := region_at(hi)) == current:
-                lo, hi = hi, steps + 2 * (hi - steps)
-            while lo + 1 < hi:
-                mid = (lo + hi) // 2
-                if (candidate := region_at(mid)) == current:
-                    lo = mid
-                else:
-                    hi, next_region = mid, candidate
-            if next_region not in occupied:
-                group.floating = spec.cascaded(hi)
-                return
-            steps, current = hi, next_region
-
-    def layout_floating_group(self, group: WindowGroup, area: Region, container: Sequence[WindowGroup]) -> None:
-        if group.floating is None:
-            return
-        group.float_area = area
-        if group.cascade_pending and not group.floating.hidden:
-            group.cascade_pending = False
-            self.cascade_float(group, area, container)
-        r = float_region(area, group, lgd.cell_width, lgd.cell_height)
-        xdecoration_pairs = ((group.decoration('left'), group.decoration('right')),)
-        ydecoration_pairs = ((group.decoration('top'), group.decoration('bottom')),)
-        x = next(layout_dimension(r.left, r.width, lgd.cell_width, xdecoration_pairs))
-        y = next(layout_dimension(r.top, r.height, lgd.cell_height, ydecoration_pairs))
-        group.set_geometry(window_geometry_from_layouts(x, y))
 
     def dock_into_group(self, owner: WindowGroup, geom: WindowGeometry) -> None:
         """

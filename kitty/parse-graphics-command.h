@@ -14,7 +14,7 @@ parse_graphics_code(PS *self, uint8_t *parser_buf, const size_t parser_buf_pos) 
     unsigned int i, code;
     uint64_t lcode;
     bool is_negative; (void)is_negative;
-    size_t sz; (void)sz;
+    size_t sz;
 
     enum KEYS {
         action='a',
@@ -110,7 +110,7 @@ case report_supported: value_state = FLAG; break;
             case action: {
                 g.action = parser_buf[pos++];
                 if (g.action != 'T' && g.action != 'a' && g.action != 'c' && g.action != 'd' && g.action != 'f' && g.action != 'p' && g.action != 'q' && g.action != 't') {
-                    REPORT_ERROR("Malformed GraphicsCommand control block, unknown flag value for action: 0x%x", (unsigned char)g.action);
+                    REPORT_ERROR("Malformed GraphicsCommand control block, unknown flag value for action: 0x%x", g.action);
                     return;
                 };
             }
@@ -120,7 +120,7 @@ case report_supported: value_state = FLAG; break;
             case delete_action: {
                 g.delete_action = parser_buf[pos++];
                 if (g.delete_action != 'A' && g.delete_action != 'C' && g.delete_action != 'F' && g.delete_action != 'I' && g.delete_action != 'N' && (g.delete_action < 'P' || g.delete_action > 'R') && (g.delete_action < 'X' || g.delete_action > 'Z') && g.delete_action != 'a' && g.delete_action != 'c' && g.delete_action != 'f' && g.delete_action != 'i' && g.delete_action != 'n' && (g.delete_action < 'p' || g.delete_action > 'r') && (g.delete_action < 'x' || g.delete_action > 'z')) {
-                    REPORT_ERROR("Malformed GraphicsCommand control block, unknown flag value for delete_action: 0x%x", (unsigned char)g.delete_action);
+                    REPORT_ERROR("Malformed GraphicsCommand control block, unknown flag value for delete_action: 0x%x", g.delete_action);
                     return;
                 };
             }
@@ -130,7 +130,7 @@ case report_supported: value_state = FLAG; break;
             case transmission_type: {
                 g.transmission_type = parser_buf[pos++];
                 if (g.transmission_type != 'd' && g.transmission_type != 'f' && g.transmission_type != 's' && g.transmission_type != 't') {
-                    REPORT_ERROR("Malformed GraphicsCommand control block, unknown flag value for transmission_type: 0x%x", (unsigned char)g.transmission_type);
+                    REPORT_ERROR("Malformed GraphicsCommand control block, unknown flag value for transmission_type: 0x%x", g.transmission_type);
                     return;
                 };
             }
@@ -140,7 +140,7 @@ case report_supported: value_state = FLAG; break;
             case compressed: {
                 g.compressed = parser_buf[pos++];
                 if (g.compressed != 'z') {
-                    REPORT_ERROR("Malformed GraphicsCommand control block, unknown flag value for compressed: 0x%x", (unsigned char)g.compressed);
+                    REPORT_ERROR("Malformed GraphicsCommand control block, unknown flag value for compressed: 0x%x", g.compressed);
                     return;
                 };
             }
@@ -150,7 +150,7 @@ case report_supported: value_state = FLAG; break;
             case report_supported: {
                 g.report_supported = parser_buf[pos++];
                 if ((g.report_supported < 'A' || g.report_supported > 'Z') && (g.report_supported < 'a' || g.report_supported > 'z')) {
-                    REPORT_ERROR("Malformed GraphicsCommand control block, unknown flag value for report_supported: 0x%x", (unsigned char)g.report_supported);
+                    REPORT_ERROR("Malformed GraphicsCommand control block, unknown flag value for report_supported: 0x%x", g.report_supported);
                     return;
                 };
             }
@@ -175,10 +175,8 @@ case report_supported: value_state = FLAG; break;
 
                 is_negative = false;
                 if(parser_buf[pos] == '-') { is_negative = true; pos++; }
-#define I(x) case x: g.x = is_negative ? (int32_t)(-(int64_t)code) : (int32_t)code; break
+#define I(x) case x: g.x = is_negative ? 0 - (int32_t)code : (int32_t)code; break
                 READ_UINT;
-                if (code > (is_negative ? 2147483648u : 2147483647u)) {
-                    REPORT_ERROR("Malformed GraphicsCommand control block, number is too large"); return; }
                 switch(key) {
                     I(z_index); I(offset_from_parent_x); I(offset_from_parent_y);
                     default: break;
@@ -238,10 +236,15 @@ case report_supported: value_state = FLAG; break;
     }
 
     REPORT_VA_COMMAND("K s {sc sc sc sc sc sI sI sI sI sI sI sI sI sI sI sI sI sI sI sI sI sI sI sI sI sI sI sI si si si ss#}", self->window_id, "graphics_command",
+
 "action", g.action, "delete_action", g.delete_action, "transmission_type", g.transmission_type, "compressed", g.compressed, "report_supported", g.report_supported,
+
 "format", (unsigned int)g.format, "more", (unsigned int)g.more, "id", (unsigned int)g.id, "image_number", (unsigned int)g.image_number, "placement_id", (unsigned int)g.placement_id, "quiet", (unsigned int)g.quiet, "width", (unsigned int)g.width, "height", (unsigned int)g.height, "x_offset", (unsigned int)g.x_offset, "y_offset", (unsigned int)g.y_offset, "data_height", (unsigned int)g.data_height, "data_width", (unsigned int)g.data_width, "data_sz", (unsigned int)g.data_sz, "data_offset", (unsigned int)g.data_offset, "num_cells", (unsigned int)g.num_cells, "num_lines", (unsigned int)g.num_lines, "cell_x_offset", (unsigned int)g.cell_x_offset, "cell_y_offset", (unsigned int)g.cell_y_offset, "cursor_movement", (unsigned int)g.cursor_movement, "unicode_placement", (unsigned int)g.unicode_placement, "parent_id", (unsigned int)g.parent_id, "parent_placement_id", (unsigned int)g.parent_placement_id, "usage_hints", (unsigned int)g.usage_hints,
+
 "z_index", (int)g.z_index, "offset_from_parent_x", (int)g.offset_from_parent_x, "offset_from_parent_y", (int)g.offset_from_parent_y,
-"", (char*)parser_buf, g.payload_sz);
+
+"", (char*)parser_buf, g.payload_sz
+);
 
     screen_handle_graphics_command(self->screen, &g, parser_buf);
 }

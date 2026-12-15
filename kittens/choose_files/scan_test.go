@@ -180,49 +180,6 @@ func TestChooseFilesIgnore(t *testing.T) {
 	r(false, `x y a b c.png x/s x/1 x/2 x/3 y/s y/3 y/4 y/5 x/s/m x/s/n y/s/3 y/s/4 y/s/5 y/s/6`)
 }
 
-func TestChooseFilesMaxDepth(t *testing.T) {
-	root := node{name: string(os.PathSeparator), children: map[string]*node{
-		"a": {name: "a"},
-		"x": {name: "x", children: map[string]*node{
-			"1": {name: "1"},
-			"s": {name: "s", children: map[string]*node{"m": {name: "m"}}},
-		}},
-		"y": {name: "y", children: map[string]*node{"2": {name: "2"}}},
-	}}
-	r := func(max_depth uint64, expected string, expected_dirs ...string) {
-		ch := make(chan bool)
-		s := new_filesystem_scanner("/", ch, nil)
-		s.max_depth = max_depth
-		var dirs []string
-		s.dir_reader = func(path string) ([]fs.DirEntry, error) {
-			dirs = append(dirs, path)
-			return root.ReadDir(path)
-		}
-		s.file_reader = root.ReadFile
-		s.Start()
-		for range ch {
-		}
-		if s.err != nil {
-			t.Fatal(s.err)
-		}
-		ci := CollectionIndex{}
-		actual := utils.Map(func(x ResultItem) string { return x.text }, s.Batch(&ci))
-		if diff := cmp.Diff(strings.Split(expected, ` `), actual); diff != "" {
-			t.Fatalf("Incorrect entries at max_depth=%d:\n%s", max_depth, diff)
-		}
-		if diff := cmp.Diff(expected_dirs, dirs); diff != "" {
-			t.Fatalf("Incorrect directories scanned at max_depth=%d:\n%s", max_depth, diff)
-		}
-	}
-	all := `x y a x/s x/1 y/2 x/s/m`
-	all_dirs := []string{"/", "/x/", "/y/", "/x/s/"}
-	r(1, `x y a`, "/")
-	r(2, `x y a x/s x/1 y/2`, "/", "/x/", "/y/")
-	r(3, all, all_dirs...)
-	r(4, all, all_dirs...)
-	r(0, all, all_dirs...)
-}
-
 func TestChooseFilesScoring(t *testing.T) {
 	root := node{name: string(os.PathSeparator), children: map[string]*node{
 		"b":     {name: "b"},

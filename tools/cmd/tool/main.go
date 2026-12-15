@@ -7,7 +7,6 @@ import (
 
 	"github.com/kovidgoyal/kitty/kittens/ask"
 	"github.com/kovidgoyal/kitty/kittens/broadcast"
-	"github.com/kovidgoyal/kitty/kittens/choose_app"
 	"github.com/kovidgoyal/kitty/kittens/choose_files"
 	"github.com/kovidgoyal/kitty/kittens/choose_fonts"
 	"github.com/kovidgoyal/kitty/kittens/clipboard"
@@ -19,7 +18,6 @@ import (
 	"github.com/kovidgoyal/kitty/kittens/hyperlinked_grep"
 	"github.com/kovidgoyal/kitty/kittens/icat"
 	"github.com/kovidgoyal/kitty/kittens/notify"
-	"github.com/kovidgoyal/kitty/kittens/pager"
 	"github.com/kovidgoyal/kitty/kittens/panel"
 	"github.com/kovidgoyal/kitty/kittens/query_terminal"
 	"github.com/kovidgoyal/kitty/kittens/quick_access_terminal"
@@ -39,8 +37,6 @@ import (
 	"github.com/kovidgoyal/kitty/tools/cmd/pytest"
 	"github.com/kovidgoyal/kitty/tools/cmd/run_shell"
 	"github.com/kovidgoyal/kitty/tools/cmd/show_error"
-	"github.com/kovidgoyal/kitty/tools/cmd/svg2vg"
-	"github.com/kovidgoyal/kitty/tools/cmd/update_self"
 	"github.com/kovidgoyal/kitty/tools/tui"
 	"github.com/kovidgoyal/kitty/tools/utils/images"
 	"github.com/kovidgoyal/kitty/tools/watch"
@@ -54,8 +50,6 @@ func KittyToolEntryPoints(root *cli.Command) {
 	tui.PrepareRootCmd(root)
 	// @
 	at.EntryPoint(root)
-	// update-self
-	update_self.EntryPoint(root)
 	// edit-in-kitty
 	edit_in_kitty.EntryPoint(root)
 	// clipboard
@@ -80,8 +74,6 @@ func KittyToolEntryPoints(root *cli.Command) {
 	remote_file.EntryPoint(root)
 	// unicode_input
 	unicode_input.EntryPoint(root)
-	// pager
-	pager.EntryPoint(root)
 	// show_key
 	show_key.EntryPoint(root)
 	// desktop_ui
@@ -116,8 +108,6 @@ func KittyToolEntryPoints(root *cli.Command) {
 	choose_fonts.EntryPoint(root)
 	// choose-files
 	choose_files.EntryPoint(root)
-	// choose-app
-	choose_app.EntryPoint(root)
 	// command-palette
 	command_palette.EntryPoint(root)
 	// query-terminal
@@ -157,8 +147,6 @@ func KittyToolEntryPoints(root *cli.Command) {
 	images.ConvertEntryPoint(root)
 	// __atexit__
 	atexit.EntryPoint(root)
-	// __svg2vg__
-	svg2vg.EntryPoint(root)
 	// __width_test__
 	cli.WcswidthKittenEntryPoint(root)
 	// __generate_man_pages__

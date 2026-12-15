@@ -18,10 +18,8 @@ const (
 	REPORT_ALTERNATE_KEYS                             = 4
 	REPORT_ALL_KEYS_AS_ESCAPE_CODES                   = 8
 	REPORT_TEXT_WITH_KEYS                             = 16
-	REPORT_KEY_SERIALS                                = 32
 	FULL_KEYBOARD_PROTOCOL                            = DISAMBIGUATE_KEYS | REPORT_ALTERNATE_KEYS | REPORT_ALL_KEYS_AS_ESCAPE_CODES | REPORT_TEXT_WITH_KEYS | REPORT_KEY_EVENT_TYPES
-	// Not a flag of the protocol, whose flags fit in seven bits
-	NO_KEYBOARD_STATE_CHANGE = 128
+	NO_KEYBOARD_STATE_CHANGE                          = 32
 )
 
 const (
@@ -71,7 +69,6 @@ const (
 	PENDING_UPDATE                   Mode = 2026 | private
 	COLOR_SCHEME_CHANGE_NOTIFICATION Mode = 2031 | private
 	INBAND_RESIZE_NOTIFICATION       Mode = 2048 | private
-	DETAILED_MOUSE_EVENTS            Mode = 5523 | private
 	HANDLE_TERMIOS_SIGNALS           Mode = kitty.HandleTermiosSignals | private
 )
 
@@ -108,8 +105,6 @@ type TerminalStateOptions struct {
 	kitty_keyboard_mode              KeyboardStateBits
 	in_band_resize_notification      bool
 	focus_tracking                   bool
-	detailed_mouse_events            bool
-	report_key_serials               bool
 	color_scheme_change_notification bool
 	// Set this to true to avoid doing a query response loop to the terminal at
 	// exit. This loop is needed for most kittens to ensure that in-flight
@@ -144,7 +139,7 @@ func (self *TerminalStateOptions) SetStateEscapeCodes() string {
 	sb.WriteString(DECSACE_DEFAULT_REGION_SELECT)
 	reset_modes(&sb,
 		IRM, DECKM, DECSCNM, BRACKETED_PASTE,
-		MOUSE_BUTTON_TRACKING, MOUSE_MOTION_TRACKING, MOUSE_MOVE_TRACKING, MOUSE_UTF8_MODE, MOUSE_SGR_MODE, DETAILED_MOUSE_EVENTS)
+		MOUSE_BUTTON_TRACKING, MOUSE_MOTION_TRACKING, MOUSE_MOVE_TRACKING, MOUSE_UTF8_MODE, MOUSE_SGR_MODE)
 	set_modes(&sb, DECARM, DECAWM, DECTCEM)
 	if self.focus_tracking {
 		set_modes(&sb, FOCUS_TRACKING)
@@ -159,16 +154,12 @@ func (self *TerminalStateOptions) SetStateEscapeCodes() string {
 		set_modes(&sb, ALTERNATE_SCREEN)
 		sb.WriteString(CLEAR_SCREEN)
 	}
-	keyboard_mode := self.kitty_keyboard_mode
-	if self.report_key_serials && keyboard_mode != NO_KEYBOARD_STATE_CHANGE {
-		keyboard_mode |= REPORT_KEY_SERIALS
-	}
-	switch keyboard_mode {
+	switch self.kitty_keyboard_mode {
 	case LEGACY_KEYS:
 		sb.WriteString("\033[>u")
 	case NO_KEYBOARD_STATE_CHANGE:
 	default:
-		fmt.Fprintf(&sb, "\033[>%du", keyboard_mode)
+		fmt.Fprintf(&sb, "\033[>%du", self.kitty_keyboard_mode)
 	}
 	if self.mouse_tracking != NO_MOUSE_TRACKING {
 		sb.WriteString(MOUSE_SGR_PIXEL_MODE.EscapeCodeToSet())
@@ -179,9 +170,6 @@ func (self *TerminalStateOptions) SetStateEscapeCodes() string {
 			sb.WriteString(MOUSE_MOTION_TRACKING.EscapeCodeToSet())
 		case FULL_MOUSE_TRACKING:
 			sb.WriteString(MOUSE_MOVE_TRACKING.EscapeCodeToSet())
-		}
-		if self.detailed_mouse_events {
-			sb.WriteString(DETAILED_MOUSE_EVENTS.EscapeCodeToSet())
 		}
 	}
 	return sb.String()
@@ -198,7 +186,7 @@ func (self *TerminalStateOptions) ResetStateEscapeCodes() string {
 	} else {
 		sb.WriteString(SAVE_CURSOR)
 	}
-	// Explicitly turn off this mode as there are some terminals that dont
+	// Explictly turn off this mode as there are some terminals that dont
 	// support restoring all modes and people tend to use the show-key kitten
 	// in other terminals. Since I do want to encourage adoption of the kitty
 	// keyboard protocol, the extra bytes are worth it in this case.

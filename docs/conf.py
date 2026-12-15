@@ -531,8 +531,7 @@ class ConfLexer(RegexLexer):
             (r'(include)(\s+)(.+?)$', bygroups(Comment.Preproc, Whitespace, Name.Namespace)),
             (r'(map)(\s+)', bygroups(Keyword.Declaration, Whitespace), 'mapargs'),
             (
-                # the modes are only in kitty.conf, not in the confs of kittens
-                r'(mouse_map)([ \t]+)(\S+)([ \t]+)(\S+)([ \t]*)(?:((?:un)?grabbed(?:,(?:un)?grabbed)*)([ \t]*))?',
+                r'(mouse_map)(\s+)(\S+)(\s+)(\S+)(\s+)(\S+)(\s+)',
                 bygroups(Keyword.Declaration, Whitespace, String, Whitespace, Name.Variable, Whitespace, String, Whitespace),
                 'action',
             ),

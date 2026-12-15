@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	shm "github.com/kovidgoyal/go-shm/v3"
+	shm "github.com/kovidgoyal/go-shm/v2"
 	"github.com/kovidgoyal/kitty/tools/cli"
 	"github.com/kovidgoyal/kitty/tools/tty"
 )

@@ -183,10 +183,7 @@ as_file_url(const char *wd, const char *middle, const char *filename) {
             RAII_PyObject(func, PyObject_GetAttrString(module, "as_file_url"));
             if (func) {
                 RAII_PyObject(ret, PyObject_CallFunction(func, "sss", wd, middle, filename));
-                if (ret) {
-                    const char *ans = PyUnicode_AsUTF8(ret);
-                    if (ans) return strdup(ans);
-                }
+                if (ret) return strdup(PyUnicode_AsUTF8(ret));
             }
         }
     }
@@ -203,10 +200,7 @@ sanitized_filename_from_url(const char *url) {
             RAII_PyObject(func, PyObject_GetAttrString(module, "sanitized_filename_from_url"));
             if (func) {
                 RAII_PyObject(ret, PyObject_CallFunction(func, "s", url));
-                if (ret) {
-                    const char *ans = PyUnicode_AsUTF8(ret);
-                    if (ans) return strdup(ans);
-                }
+                if (ret) return strdup(PyUnicode_AsUTF8(ret));
             }
         }
     }
@@ -356,10 +350,7 @@ void
 dnd_query(Window *w, uint32_t client_id) {
     char buf[64];
     ssize_t header_size = snprintf(buf, sizeof(buf), "\x1b]%d;t=q", DND_CODE);
-    // Colon separated key=value pairs advertising optional protocol features:
-    // T=1 means the T key is accepted for symlinks sent with t=k
-    static const char features[] = "T=1";
-    send_payload_to_child(w->id, client_id, buf, header_size, features, sizeof(features) - 1, false);
+    send_payload_to_child(w->id, client_id, buf, header_size, NULL, 0, false);
 }
 
 static bool
@@ -557,8 +548,6 @@ drop_move_on_child(Window *w, const char **mimes, size_t num_mimes, bool is_drop
     if (is_drop) {
         w->drop.dropped = true;
         w->drop.hovered = false;
-        w->drop.drop_generation = global_state.drop_dest.drop_generation;
-        w->drop.source_operations_at_drop = global_state.drop_dest.allowed_ops;
     }
     if (mimes && (w->drop.offerred_mimes == NULL || string_arrays_cmp(mimes, num_mimes, w->drop.offerred_mimes, w->drop.num_offerred_mimes) != 0)) {
         drop_free_offered_mimes(w);
@@ -621,8 +610,6 @@ drop_operation_to_enum(uint32_t op) {
 }
 
 static GLFWDragOperationType last_drop_finish_operation = GLFW_DRAG_OPERATION_NONE;
-// The operation the last finished drop reported to the OS, -1 if it was not reported, for tests
-static int last_drop_end_operation = -1;
 
 void
 drop_set_status(Window *w, int operation, const char *payload, size_t payload_sz, bool more) {
@@ -654,20 +641,8 @@ drop_set_status(Window *w, int operation, const char *payload, size_t payload_sz
 
 void
 drop_finish(Window *w) {
-    // A newer drop has happened since this window got its drop, finishing
-    // now would finish that drop instead, telling its source it succeeded.
-    if (w->drop.drop_generation != global_state.drop_dest.drop_generation) {
-        last_drop_end_operation = -1;
-        return;
-    }
-    GLFWDragOperationType op = w->drop.accepted_operation;
-    // Never report a move to a source that did not allow one, it would delete
-    // data that it only offered to copy.
-    if (op == GLFW_DRAG_OPERATION_MOVE && !(w->drop.source_operations_at_drop & (GLFW_DRAG_OPERATION_MOVE | GLFW_DRAG_OPERATION_GENERIC)))
-        op = GLFW_DRAG_OPERATION_COPY;
-    last_drop_end_operation = op;
     OSWindow *osw = os_window_for_kitty_window(w->id);
-    if (osw && osw->handle) { glfwEndDrop(osw->handle, op); }
+    if (osw && osw->handle) { glfwEndDrop(osw->handle, w->drop.accepted_operation); }
 }
 
 /* Return the byte offset of *mime* in the NUL-separated *buf* (length *buf_sz*),
@@ -1162,33 +1137,6 @@ drop_send_dir_listing(Window *w, const char *path) {
     queue_payload_to_child(w->id, w->drop.client_id, &w->drop.pending, hdr, hdr_sz, NULL, 0, true);
 }
 
-/* Values of the T key describing what a symlink resolves to. Some platforms,
- * such as Windows, need to know this when creating a symlink. */
-typedef enum { SYMLINK_TARGET_UNKNOWN = 0, SYMLINK_TARGET_FILE = 1, SYMLINK_TARGET_DIR = 2 } SymlinkTargetType;
-
-static SymlinkTargetType
-symlink_target_type(const char *link_path) {
-    struct stat st;
-    // stat() follows the full chain of links, resolving relative targets
-    // against the directory containing each link
-    if (stat(link_path, &st) != 0) return SYMLINK_TARGET_UNKNOWN; // dangling, loop, permission denied, etc.
-    return S_ISDIR(st.st_mode) ? SYMLINK_TARGET_DIR : SYMLINK_TARGET_FILE;
-}
-
-/* Send the target of the symlink at link_path to the client as t=r:X=1, adding
- * T= to indicate the type of the resolved target when it can be determined. */
-static void
-drop_send_symlink_target(Window *w, const char *link_path, const char *target, size_t target_sz) {
-    char hdr[128];
-    int hdr_sz = snprintf(hdr, sizeof(hdr), "\x1b]%d;t=r", DND_CODE);
-    hdr_sz += drop_append_request_keys(w, hdr + hdr_sz, sizeof(hdr) - hdr_sz);
-    hdr_sz += snprintf(hdr + hdr_sz, sizeof(hdr) - hdr_sz, ":X=1");
-    SymlinkTargetType tt = symlink_target_type(link_path);
-    if (tt != SYMLINK_TARGET_UNKNOWN) hdr_sz += snprintf(hdr + hdr_sz, sizeof(hdr) - hdr_sz, ":T=%d", (int)tt);
-    queue_payload_to_child(w->id, w->drop.client_id, &w->drop.pending, hdr, hdr_sz, target, target_sz, true);
-    queue_payload_to_child(w->id, w->drop.client_id, &w->drop.pending, hdr, hdr_sz, NULL, 0, true);
-}
-
 static void
 drop_send_symlink(Window *w, const char *path) {
     char target[PATH_MAX];
@@ -1197,7 +1145,12 @@ drop_send_symlink(Window *w, const char *path) {
         drop_send_error(w, EIO, "failed to read symlink for drop data");
         return;
     }
-    drop_send_symlink_target(w, path, target, (size_t)tgtsz);
+    char hdr[128];
+    int hdr_sz = snprintf(hdr, sizeof(hdr), "\x1b]%d;t=r", DND_CODE);
+    hdr_sz += drop_append_request_keys(w, hdr + hdr_sz, sizeof(hdr) - hdr_sz);
+    hdr_sz += snprintf(hdr + hdr_sz, sizeof(hdr) - hdr_sz, ":X=1");
+    queue_payload_to_child(w->id, w->drop.client_id, &w->drop.pending, hdr, hdr_sz, target, tgtsz, true);
+    queue_payload_to_child(w->id, w->drop.client_id, &w->drop.pending, hdr, hdr_sz, NULL, 0, true);
 }
 
 /* Send the file/directory at URI-list index idx.
@@ -1312,7 +1265,7 @@ do_drop_handle_dir_request(Window *w, uint32_t handle_id, int32_t entry_num) {
     }
 
     if (S_ISLNK(lst.st_mode)) {
-        /* Symlink: send the symlink target as t=r:X=1 with T= for the target type */
+        /* Symlink: send the symlink target as t=r:X=1 */
         char target[PATH_MAX];
         ssize_t tlen = readlink(full, target, sizeof(target) - 1);
         if (tlen < 0) {
@@ -1326,7 +1279,12 @@ do_drop_handle_dir_request(Window *w, uint32_t handle_id, int32_t entry_num) {
             return true;
         }
         target[tlen] = '\0';
-        drop_send_symlink_target(w, full, target, (size_t)tlen);
+        char hdr[128];
+        int hdr_sz = snprintf(hdr, sizeof(hdr), "\x1b]%d;t=r", DND_CODE);
+        hdr_sz += drop_append_request_keys(w, hdr + hdr_sz, sizeof(hdr) - hdr_sz);
+        hdr_sz += snprintf(hdr + hdr_sz, sizeof(hdr) - hdr_sz, ":X=1");
+        queue_payload_to_child(w->id, w->drop.client_id, &w->drop.pending, hdr, hdr_sz, target, (size_t)tlen, true);
+        queue_payload_to_child(w->id, w->drop.client_id, &w->drop.pending, hdr, hdr_sz, NULL, 0, true);
         return true;
     }
 
@@ -1445,8 +1403,6 @@ drop_enqueue_request(Window *w, int32_t cell_x, int32_t cell_y, int32_t pixel_y,
         w->drop.current_request_x = saved_x;
         w->drop.current_request_y = saved_y;
         w->drop.current_request_Y = saved_Y;
-        // The drop failed, the source must not be told it succeeded
-        w->drop.accepted_operation = GLFW_DRAG_OPERATION_NONE;
         drop_finish_and_clear_queue(w);
         return;
     }
@@ -1917,21 +1873,7 @@ drag_notify(Window *w, DragNotifyType type) {
             }
             break;
         case DRAG_NOTIFY_DROPPED: ds.state = DRAG_SOURCE_DROPPED; break;
-        case DRAG_NOTIFY_FINISHED:
-            sz += snprintf(buf + sz, sizeof(buf) - sz, ":y=%d", global_state.drag_source.was_canceled ? 1 : 0);
-            // Report the action the drop target performed only when the
-            // platform confirms it, clients use it to decide whether to
-            // delete moved data, so it must never be guessed.
-            if (!global_state.drag_source.was_canceled && global_state.drag_source.final_action_confirmed) {
-                int o = 1;
-                switch (global_state.drag_source.final_action) {
-                    case GLFW_DRAG_OPERATION_NONE: o = 0; break;
-                    case GLFW_DRAG_OPERATION_MOVE: o = 2; break;
-                    default: break;
-                }
-                sz += snprintf(buf + sz, sizeof(buf) - sz, ":o=%d", o);
-            }
-            break;
+        case DRAG_NOTIFY_FINISHED: sz += snprintf(buf + sz, sizeof(buf) - sz, ":y=%d", global_state.drag_source.was_canceled ? 1 : 0); break;
     }
     queue_payload_to_child(w->id, w->drag_source.client_id, &w->drag_source.pending, buf, sz, NULL, 0, false);
     if (type == DRAG_NOTIFY_FINISHED) drag_free_offer(w, false);
@@ -2809,7 +2751,6 @@ dnd_test_cleanup_fake_window(PyObject *self UNUSED, PyObject *args) {
             free(osw->tabs);
             osw->tabs = NULL;
             remove_i_from_array(global_state.os_windows, i, global_state.num_os_windows);
-            global_state.os_windows_generation++;
             break;
         }
     }
@@ -2864,7 +2805,6 @@ dnd_test_fake_drop_event(PyObject *self UNUSED, PyObject *args) {
     if (x > -1) w->mouse_pos.cell_x = x;
     if (y > -1) w->mouse_pos.cell_y = y;
     global_state.drop_dest.allowed_ops = allowed_ops;
-    if (is_drop) global_state.drop_dest.drop_generation++; // as done by the drop event handler in glfw.c
     drop_move_on_child(w, mimes, (size_t)num_mimes, is_drop ? true : false);
     global_state.drop_dest.allowed_ops = 0;
     Py_RETURN_NONE;
@@ -2955,19 +2895,16 @@ dnd_test_request_drag_data(PyObject *self UNUSED, PyObject *args) {
 
 static PyObject *
 dnd_test_drag_finish(PyObject *self UNUSED, PyObject *args) {
-    // final_action: the action the drop target confirmed it performed or -1 if unknown
     unsigned long long window_id;
     int canceled_by_user;
-    int errcode = 0, final_action = -1;
-    if (!PyArg_ParseTuple(args, "Kp|ii", &window_id, &canceled_by_user, &errcode, &final_action)) return NULL;
+    int errcode = 0;
+    if (!PyArg_ParseTuple(args, "Kp|i", &window_id, &canceled_by_user, &errcode)) return NULL;
     Window *w = window_for_window_id((id_type)window_id);
     if (!w) {
         PyErr_SetString(PyExc_ValueError, "Window not found");
         return NULL;
     }
     global_state.drag_source.was_canceled = canceled_by_user;
-    global_state.drag_source.final_action_confirmed = final_action > -1;
-    global_state.drag_source.final_action = final_action > -1 ? final_action : 0;
     if (!errcode) drag_notify(w, DRAG_NOTIFY_FINISHED);
     cancel_drag(w, errcode, "");
     Py_RETURN_NONE;
@@ -2980,12 +2917,11 @@ dnd_test_drag_notify(PyObject *self UNUSED, PyObject *args) {
     // accepted_mime: the MIME type to set in global_state.drag_source.accepted_mime_type (for ACCEPTED)
     // action: the action to set in global_state.drag_source.action (for ACTION_CHANGED)
     // was_canceled: whether the drag was canceled (for FINISHED)
-    // final_action: the action the drop target confirmed it performed or -1 if unknown (for FINISHED)
     unsigned long long window_id;
     int type;
     const char *accepted_mime = NULL;
-    int action = 0, was_canceled = 0, final_action = -1;
-    if (!PyArg_ParseTuple(args, "Ki|sipi", &window_id, &type, &accepted_mime, &action, &was_canceled, &final_action)) return NULL;
+    int action = 0, was_canceled = 0;
+    if (!PyArg_ParseTuple(args, "Ki|sip", &window_id, &type, &accepted_mime, &action, &was_canceled)) return NULL;
     Window *w = window_for_window_id((id_type)window_id);
     if (!w) {
         PyErr_SetString(PyExc_ValueError, "Window not found");
@@ -3005,8 +2941,6 @@ dnd_test_drag_notify(PyObject *self UNUSED, PyObject *args) {
     }
     global_state.drag_source.action = action;
     global_state.drag_source.was_canceled = was_canceled;
-    global_state.drag_source.final_action_confirmed = final_action > -1;
-    global_state.drag_source.final_action = final_action > -1 ? final_action : 0;
     drag_notify(w, (DragNotifyType)type);
     Py_RETURN_NONE;
 }
@@ -3027,7 +2961,6 @@ dnd_test_probe_state(PyObject *self UNUSED, PyObject *args) {
     if (strcmp(q, "drag_is_remote_client") == 0) { return Py_NewRef(w->drag_source.is_remote_client ? Py_True : Py_False); }
     if (strcmp(q, "drop_action") == 0) { return PyLong_FromLong((long)w->drop.accepted_operation); }
     if (strcmp(q, "last_drop_action") == 0) { return PyLong_FromLong((long)last_drop_finish_operation); }
-    if (strcmp(q, "last_drop_end_operation") == 0) { return PyLong_FromLong((long)last_drop_end_operation); }
     if (strcmp(q, "drop_mimes") == 0) {
         if (w->drop.accepted_mimes == NULL) return PyUnicode_FromString("");
         return PyUnicode_FromStringAndSize(w->drop.accepted_mimes, w->drop.accepted_mimes_sz);

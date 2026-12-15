@@ -6,9 +6,9 @@ import shutil
 import subprocess
 import tempfile
 
-from kitty.constants import SOFTWARE_GPU_DRIVERS, available_gpu_drivers, gpu_driver_path, kitty_exe
+from kitty.constants import kitty_exe
 from kitty.fast_data_types import Color, test_cursor_blink_easing_function
-from kitty.options.utils import DELETE_ENV_VAR, EasingFunction, ImePreeditStyle, build_action_aliases, to_color
+from kitty.options.utils import DELETE_ENV_VAR, EasingFunction, build_action_aliases, to_color
 from kitty.utils import log_error, shlex_split
 
 from .base import BaseTest
@@ -34,58 +34,6 @@ class TestConfParsing(BaseTest):
 
     def test_cli_parsing(self):
         cli_parsing(self)
-
-    def test_render_interval(self):
-        render_interval_parsing(self)
-
-    def test_cursor_trail_start_threshold(self):
-        from kitty.options.utils import cursor_trail_start_threshold as c
-
-        self.ae(c('3'), (3, 3, False))
-        self.ae(c('1 4'), (1, 4, False))
-        self.ae(c('2 prompt'), (2, 2, True))
-        self.ae(c('1 4 Prompt'), (1, 4, True))
-        for bad in ('', 'prompt', '1 2 3', 'prompt 2'):
-            self.assertRaises(ValueError, c, bad)
-
-    def test_kitten_mouse_map(self):
-        from kitty.conf.generate import gen_go_code
-        from kitty.conf.types import Definition
-
-        defn = Definition('!kittens.pager')
-        defn.add_group('mouse', 'Mouse')
-        defn.add_mouse_map('Select', 'select ctrl+Shift+left doublepress select word')
-        defn.add_mouse_map('Scroll', 'scroll cmd+wheel_up press scroll_by -1')
-        defn.add_mouse_map('Unmapped', 'unmapped b2 click')
-        defn.end_group()
-        self.ae(
-            [m.parseable_text for m in defn.iter_all_maps('mouse_map')],
-            ['ctrl+Shift+left doublepress select word', 'cmd+wheel_up press scroll_by -1', 'b2 click'],
-        )
-        self.ae(''.join(defn.as_conf()).count('mouse_map ctrl+Shift+left doublepress select word'), 1)
-        code = gen_go_code(defn)
-        for expected in (
-            '{Button: loop.LEFT_MOUSE_BUTTON, Mods: loop.CTRL|loop.SHIFT, Event: config.MOUSE_TRIGGER_DOUBLEPRESS, Name: "select", Args: "word"},',
-            '{Button: loop.MOUSE_WHEEL_UP, Mods: loop.SUPER, Event: config.MOUSE_TRIGGER_PRESS, Name: "scroll_by", Args: "-1"},',
-            '{Button: loop.RIGHT_MOUSE_BUTTON, Mods: 0, Event: config.MOUSE_TRIGGER_CLICK, Name: "", Args: ""},',
-            'case "mouse_map":',
-        ):
-            self.assertIn(expected, code)
-        for bad in ('b9 press a', 'caps_lock+left press a', 'left hold a', 'wheel_down click a'):
-            defn = Definition('!kittens.pager')
-            defn.add_mouse_map('Bad', f'bad {bad}')
-            self.assertRaises(ValueError, gen_go_code, defn)
-        # kittens have no modes
-        self.assertRaises(ValueError, Definition('!kittens.pager').add_mouse_map, 'Modes', 'modes left press ungrabbed,grabbed a')
-
-    def test_number_with_unit(self):
-        from kitty.conf.utils import number_with_unit as n
-
-        self.ae(n('10', '%', 'ratio'), (10.0, '%'))
-        self.ae(n('  10 %  ', '%', 'ratio'), (10.0, '%'))
-        self.ae(n('4.5 ratio', '%', 'ratio'), (4.5, 'ratio'))
-        for bad in ('10% garbage', '4.5 ratio junk', '0.5ratio extra', '10 px', 'abc'):
-            self.assertRaises(ValueError, n, bad, '%', 'ratio')
 
     def test_font_size_clamping(self):
         font_size_clamping(self)
@@ -209,101 +157,6 @@ class TestConfParsing(BaseTest):
         self.ae(window.screen.color_profile.as_dict().get('transparent_background_colors', ()), ((Color(255, 255, 255), 0.5),))
         apply_colors(window, ('transparent_background_colors=',))
         self.ae(window.screen.color_profile.as_dict().get('transparent_background_colors', ()), ())
-
-    def test_launch_os_panel_class_and_name(self) -> None:
-        from unittest.mock import MagicMock
-
-        from kitty.constants import is_macos
-        from kitty.launch import parse_launch_args, tab_for_window
-
-        if is_macos:
-            self.skipTest('The panel kitten has no --app-id or --name options on macOS')
-        cases = (
-            ((), (None, None)),
-            (('--os-window-class=c', '--os-window-name=n'), ('c', 'n')),
-            (('--os-panel=app-id=foo',), ('foo', None)),
-            (('--os-panel=class=foo', '--os-panel=name=bar'), ('foo', 'bar')),
-            (('--os-window-class=c', '--os-window-name=n', '--os-panel=app-id=foo'), ('foo', 'n')),
-            (('--os-window-class=c', '--os-window-name=n', '--os-panel', 'name=bar', '--os-panel=lines=3'), ('c', 'bar')),
-        )
-        for args, expected in cases:
-            with self.subTest(args=args):
-                spec = parse_launch_args(['--type=os-panel', '--os-panel=edge=top', *args])
-                boss = MagicMock()
-                boss.add_os_panel.return_value = 1
-                tab_for_window(boss, spec.opts, None, None, '')
-                boss.add_os_panel.assert_called_once()
-                lsc, wclass, wname = boss.add_os_panel.call_args.args
-                self.ae((wclass, wname), expected)
-
-
-def render_interval_parsing(self) -> None:
-    from kitty.config import load_config
-    from kitty.options.types import defaults
-    from kitty.options.utils import RenderInterval
-
-    bad_lines: list = []
-
-    def p(*lines: str, paths: tuple[str, ...] = (), bad_line_num: int = 0) -> RenderInterval:
-        del bad_lines[:]
-        del self.error_messages[:]
-        opts = load_config(*paths, overrides=lines, accumulate_bad_lines=bad_lines)
-        self.ae(len(bad_lines), bad_line_num, bad_lines)
-        return opts.render_interval
-
-    def write_conf(name: str, *lines: str) -> str:
-        path = os.path.join(self.tdir, name)
-        with open(path, 'w') as f:
-            f.write('\n'.join(lines))
-        return path
-
-    def warned_about_conflict() -> bool:
-        return any('as render_interval is also specified' in m for m in self.error_messages)
-
-    self.ae(defaults.render_interval, RenderInterval(True, 0))
-    self.ae(p(), RenderInterval(True, 0))
-    self.ae(p('render_interval monitor'), RenderInterval(True, 0))
-    self.ae(p('render_interval Monitor 16.5'), RenderInterval(True, 16.5))
-    self.ae(p('render_interval 8'), RenderInterval(False, 8))
-    self.ae(p('render_interval 0'), RenderInterval(False, 0))
-    for bad in ('xyz', 'monitor 1 2', '-1', 'monitor -3', 'nan', '1 monitor'):
-        self.ae(p(f'render_interval {bad}', bad_line_num=1), defaults.render_interval, bad)
-    for ri in (RenderInterval(True, 0), RenderInterval(True, 16.5), RenderInterval(False, 8)):
-        self.ae(p(f'render_interval {ri}'), ri)
-
-    # The removed options are converted to render_interval
-    self.ae(p('sync_to_monitor yes'), RenderInterval(True, 0))
-    self.ae(p('sync_to_monitor no'), RenderInterval(False, 10))
-    self.ae(p('repaint_delay 5'), RenderInterval(True, 5))
-    self.ae(p('repaint_delay 0'), RenderInterval(True, 0))
-    self.ae(p('sync_to_monitor no', 'repaint_delay 3'), RenderInterval(False, 3))
-    self.ae(p('repaint_delay 3', 'sync_to_monitor no'), RenderInterval(False, 3))
-    self.ae(p('sync_to_monitor no', 'repaint_delay 3', 'sync_to_monitor yes'), RenderInterval(True, 3))
-    self.ae(p('repaint_delay 3', 'repaint_delay 7'), RenderInterval(True, 7))
-    self.ae(p('repaint_delay x', bad_line_num=1), defaults.render_interval)
-    self.assertFalse(warned_about_conflict())
-    # render_interval takes precedence over the removed options regardless of order
-    for lines in (('render_interval monitor', 'sync_to_monitor no'), ('sync_to_monitor no', 'repaint_delay 2', 'render_interval monitor')):
-        self.ae(p(*lines), RenderInterval(True, 0))
-        self.assertTrue(warned_about_conflict())
-    self.ae(p('repaint_delay 2', 'render_interval 6'), RenderInterval(False, 6))
-    self.assertTrue(warned_about_conflict())
-
-    # Precedence and conversion work across config files and overrides
-    new_conf = write_conf('new.conf', 'render_interval 8')
-    old_conf = write_conf('old.conf', 'sync_to_monitor no')
-    included = write_conf('included.conf', 'include old.conf', 'repaint_delay 4')
-    self.ae(p(paths=(new_conf,)), RenderInterval(False, 8))
-    self.ae(p('sync_to_monitor yes', 'repaint_delay 2', paths=(new_conf,)), RenderInterval(False, 8))
-    self.assertTrue(warned_about_conflict())
-    self.ae(p(paths=(new_conf, old_conf)), RenderInterval(False, 8))
-    self.ae(p(paths=(old_conf, new_conf)), RenderInterval(False, 8))
-    self.ae(p('render_interval monitor 20', paths=(old_conf,)), RenderInterval(True, 20))
-    self.ae(p(paths=(old_conf,)), RenderInterval(False, 10))
-    self.ae(p('repaint_delay 4', paths=(old_conf,)), RenderInterval(False, 4))
-    self.ae(p('sync_to_monitor yes', paths=(old_conf,)), RenderInterval(True, 0))
-    self.ae(p(paths=(included,)), RenderInterval(False, 4))
-    self.assertFalse(warned_about_conflict())
 
 
 def cli_parsing(self):
@@ -558,17 +411,6 @@ def conf_parsing(self):
 
     opts = p('font_size 11.37', 'clear_all_shortcuts y', 'color23 red')
     self.ae(opts.font_size, 11.37)
-    self.ae(defaults.gpu_driver, ('metal', 'vulkan', 'opengl', 'software'))
-    self.ae(p('gpu_driver vulkan, opengl  opengl').gpu_driver, ('vulkan', 'opengl'))
-    self.ae(p('gpu_driver software opengl').gpu_driver, ('software', 'opengl'))
-    present = {name for name in ('metal', 'vulkan', 'opengl') if os.path.exists(gpu_driver_path(name))}
-    self.ae(
-        available_gpu_drivers(defaults.gpu_driver),
-        [(name, gpu_driver_path(name), False) for name in ('metal', 'vulkan', 'opengl') if name in present]
-        + [(name, gpu_driver_path(name), True) for name in SOFTWARE_GPU_DRIVERS if name in present],
-    )
-    self.ae(p('gpu_driver opengl,vulkan').gpu_driver, ('opengl', 'vulkan'))
-    self.ae(p('gpu_driver directx opengl', bad_line_num=1).gpu_driver, defaults.gpu_driver)
     radius_opts = p('window_border_radius 7px')
     self.ae(radius_opts.window_border_radius, (7.0, 'px'))
     self.ae(defaults.hyperlink_target_position, 'top')
@@ -581,14 +423,6 @@ def conf_parsing(self):
     self.ae(opts.mouse_hide_wait[1], 0)
     self.ae(opts.mouse_hide_wait[2], 40)
     self.ae(opts.mouse_hide_wait[3], True)
-    self.ae(defaults.ime_preedit_style, ImePreeditStyle(italic=True, underline=5))
-    self.ae(p('ime_preedit_style none').ime_preedit_style, ImePreeditStyle())
-    self.ae(p('ime_preedit_style reverse').ime_preedit_style, ImePreeditStyle(reverse=True))
-    self.ae(p('ime_preedit_style underline=none').ime_preedit_style, ImePreeditStyle(underline=0))
-    self.ae(
-        p('ime_preedit_style Bold underline=single underline_color=red').ime_preedit_style,
-        ImePreeditStyle(bold=True, underline=1, underline_color=Color(255, 0, 0)),
-    )
     self.ae(opts.color23, Color(255, 0, 0))
     self.assertFalse(opts.keyboard_modes[''].keymap)
     opts = p("url_excluded_characters '''")

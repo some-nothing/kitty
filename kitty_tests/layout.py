@@ -12,7 +12,7 @@ from kitty.layout.base import DragOverlayMode, blank_rects_for_window, layout_di
 from kitty.layout.interface import Fat, Grid, Horizontal, Splits, Stack, Tall, Vertical
 from kitty.layout.splits import Pair, SplitsLayoutOpts
 from kitty.rc.set_spacing import parse_spacing_settings
-from kitty.types import DockSpec, OverlayType, WindowGeometry
+from kitty.types import DockSpec, WindowGeometry
 from kitty.window import DeferredWatcherCalls, EdgeWidths, GlobalWatchers, Watchers
 from kitty.window_list import WindowList, reset_group_id_counter
 
@@ -21,9 +21,6 @@ from .base import BaseTest
 
 class Window:
     show_title_bar = False
-    is_modal_popup = False
-    border_flash_on = False
-    overlay_type = OverlayType.transient
 
     def __init__(self, win_id, overlay_for=None, overlay_window_id=None):
         self.id = win_id
@@ -57,10 +54,6 @@ class Window:
     def set_geometry(self, geometry):
         self.geometry = geometry
 
-    @property
-    def render_geometry(self):
-        return self.geometry
-
 
 def create_layout(cls, opts=None, border_width=2):
     if opts is None:
@@ -82,9 +75,6 @@ def create_layout(cls, opts=None, border_width=2):
 class Tab:
     def active_window_changed(self):
         self.current_layout.update_visibility(self.windows)
-
-    def title_window_changed(self):
-        pass
 
 
 def create_windows(layout, num=5, window_class=Window):
@@ -331,18 +321,18 @@ class TestLayout(BaseTest):
             q = create_layout(layout_class)
             windows = create_windows(q, num=3)
             q.add_window(windows, Window(99), dock=DockSpec())
-            g1, g2, g3, dock = (windows.group_for_window(i) for i in (1, 2, 3, 99))
+            w1, w2, w3, dock = (windows.id_map[i] for i in (1, 2, 3, 99))
             reorders = q.drag_overlay_mode is not DragOverlayMode.full
             with self.subTest(layout=layout_class.name):
                 changes = q.insert_window_next_to_changes_layout
-                self.ae(changes(windows, g2, g1, False, True), not reorders)
-                self.ae(changes(windows, g1, g2, False, False), not reorders)
-                self.assertTrue(changes(windows, g2, g1, False, False))
-                self.assertTrue(changes(windows, g1, g3, False, True))
-                self.assertTrue(changes(windows, g3, g1, False, False))
-                self.assertFalse(changes(windows, g1, g1, False, True))
-                self.assertFalse(changes(windows, g1, dock, False, True))
-                self.assertFalse(changes(windows, dock, g1, False, True))
+                self.ae(changes(windows, w2, w1, False, True), not reorders)
+                self.ae(changes(windows, w1, w2, False, False), not reorders)
+                self.assertTrue(changes(windows, w2, w1, False, False))
+                self.assertTrue(changes(windows, w1, w3, False, True))
+                self.assertTrue(changes(windows, w3, w1, False, False))
+                self.assertFalse(changes(windows, w1, w1, False, True))
+                self.assertFalse(changes(windows, w1, dock, False, True))
+                self.assertFalse(changes(windows, dock, w1, False, True))
 
     def test_splits_reinsert_in_place(self):
         # Only re-inserting a window on its current side of its sibling does nothing, and that must
@@ -351,15 +341,14 @@ class TestLayout(BaseTest):
         windows = create_windows(q, num=0)
         for i, loc in ((1, None), (2, 'vsplit'), (3, 'hsplit')):
             q.add_window(windows, Window(i), location=loc)
-        w2, w3 = windows.id_map[2], windows.id_map[3]
-        g1, g2, g3 = (windows.group_for_window(i) for i in (1, 2, 3))
+        w1, w2, w3 = (windows.id_map[i] for i in (1, 2, 3))
         q.pairs_root.two.bias = 0.8  # w1 | (w2 over w3)
         changes = q.insert_window_next_to_changes_layout
-        self.assertFalse(changes(windows, g3, g2, False, True))
-        self.assertTrue(changes(windows, g3, g2, False, False))
-        self.assertTrue(changes(windows, g3, g2, True, True))
-        self.assertTrue(changes(windows, g3, g1, True, True))
-        self.assertFalse(changes(windows, g3, g3, True, True))
+        self.assertFalse(changes(windows, w3, w2, False, True))
+        self.assertTrue(changes(windows, w3, w2, False, False))
+        self.assertTrue(changes(windows, w3, w2, True, True))
+        self.assertTrue(changes(windows, w3, w1, True, True))
+        self.assertFalse(changes(windows, w3, w3, True, True))
         before = q.pairs_root.serialize()
         q.insert_window_next_to(windows, w3, w2, False, True)
         self.ae(q.pairs_root.serialize(), before)
@@ -1796,76 +1785,6 @@ class TestWindowHelpers(BaseTest):
         self.ae(ev(f.QUIT_CAUSE_SIGNAL)['cause'], 'logout')
         self.ae(ev(f.QUIT_CAUSE_FATAL_ERROR)['cause'], 'fatal_error')
 
-    def test_quit_confirmation_on_logout(self):
-        from kitty import fast_data_types as f
-        from kitty.boss import Boss
-
-        class FakeBoss:
-            quit = Boss.quit
-            handle_quit_confirmation = Boss.handle_quit_confirmation
-            is_quitting = Boss.is_quitting
-
-            def __init__(self):
-                self.os_window_map = {1: [['w1', 'w2']]}
-                self.active_window = None
-                self.quit_confirmation_window_id = 0
-                self.quit_confirmed = False
-                self.confirmations = 0
-
-            def close_windows_with_confirmation_msg(self, windows, active_window):
-                return '', len(windows)
-
-            def _call_on_quit_watchers(self, data):
-                return True
-
-            def save_session_if_logging_out(self):
-                pass
-
-            def modal_popup_in(self, tm):
-                return None
-
-            def confirm(self, *a, **kw):
-                self.confirmations += 1
-                return SimpleNamespace(id=7)
-
-        state = {'request': f.NO_CLOSE_REQUESTED, 'cause': f.QUIT_CAUSE_NONE}
-
-        def set_request(request, cause=-1):
-            state['request'] = request
-            if request == f.NO_CLOSE_REQUESTED:
-                state['cause'] = f.QUIT_CAUSE_NONE
-            elif cause >= 0:
-                state['cause'] = cause
-
-        # quit() is called while the request is CONFIRMABLE_CLOSE_REQUESTED, which, like
-        # NO_CLOSE_REQUESTED, is not a confirmation being shown
-        def run(cause, confirm_quit_on_logout):
-            boss = FakeBoss()
-            state.update(request=f.NO_CLOSE_REQUESTED, cause=cause)
-            opts = SimpleNamespace(confirm_os_window_close=(1, False), confirm_quit_on_logout=confirm_quit_on_logout)
-            with (
-                patch('kitty.boss.get_options', lambda: opts),
-                patch('kitty.boss.set_application_quit_request', set_request),
-                patch('kitty.boss.current_application_quit_request', lambda: state['request']),
-                patch('kitty.boss.current_application_quit_cause', lambda: state['cause']),
-            ):
-                boss.quit()
-                if boss.quit_confirmation_window_id and not confirm_quit_on_logout:
-                    # a logout arrives while the confirmation is being shown, application_close_requested_callback() re-requests the quit
-                    state.update(request=f.NO_CLOSE_REQUESTED, cause=f.QUIT_CAUSE_LOGOUT)
-                    boss.quit()
-                    # the confirmation window is closed by the quit, which must not cancel it
-                    boss.handle_quit_confirmation(False)
-            return boss, state['request']
-
-        boss, request = run(f.QUIT_CAUSE_LOGOUT, False)
-        self.ae((boss.confirmations, request), (0, f.IMPERATIVE_CLOSE_REQUESTED))
-        boss, request = run(f.QUIT_CAUSE_LOGOUT, True)
-        self.ae((boss.confirmations, request), (1, f.CLOSE_BEING_CONFIRMED))
-        boss, request = run(f.QUIT_CAUSE_OS_REQUEST, False)
-        self.ae((boss.confirmations, request), (1, f.IMPERATIVE_CLOSE_REQUESTED))
-        self.ae(state['cause'], f.QUIT_CAUSE_LOGOUT)
-
     def test_deferred_watcher_calls(self):
         timers = []
         next_timer_id = [0]
@@ -1968,12 +1887,10 @@ class TestWindowHelpers(BaseTest):
             opts.watcher = {'a.py': 'a.py'}
             self.assertIs(g(), w1)
             opts.watcher = {}
-            num_calls = len(calls)
             ans = g()
             self.assertIsNot(ans, w1)
             self.assertIsInstance(ans, Watchers)
-            # with no watchers, the slow to import launch module is not used
-            self.ae(len(calls), num_calls)
+            self.ae(calls[-1], ())
             # changing the extra watcher after first use must take effect
             g.set_extra('y.py')
             self.assertIs(g(), w1)

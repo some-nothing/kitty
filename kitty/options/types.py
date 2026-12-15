@@ -11,9 +11,8 @@ import kitty.fast_data_types
 from kitty.fonts import FontSpec
 import kitty.fonts
 from kitty.options.utils import (
-    AliasMap, ImePreeditStyle, KeyDefinition, KeyFallbackType, KeyMapOptions, KeyboardModeMap,
-    MouseHideWait, MouseMap, MouseMapping, NotifyOnCmdFinish, RenderInterval, TabBarMarginHeight,
-    URLMappings
+    AliasMap, KeyDefinition, KeyFallbackType, KeyMapOptions, KeyboardModeMap, MouseHideWait, MouseMap,
+    MouseMapping, NotifyOnCmdFinish, TabBarMarginHeight, URLMappings
 )
 import kitty.options.utils
 from kitty.types import FloatEdges
@@ -339,7 +338,6 @@ option_names = (
     'color255',
     'command_on_bell',
     'confirm_os_window_close',
-    'confirm_quit_on_logout',
     'copy_on_select',
     'cursor',
     'cursor_beam_thickness',
@@ -377,10 +375,8 @@ option_names = (
     'force_ltr',
     'foreground',
     'forward_stdio',
-    'gpu_driver',
     'hide_window_decorations',
     'hyperlink_target_position',
-    'ime_preedit_style',
     'inactive_border_color',
     'inactive_tab_background',
     'inactive_tab_font_style',
@@ -388,6 +384,7 @@ option_names = (
     'inactive_text_alpha',
     'initial_window_height',
     'initial_window_width',
+    'input_delay',
     'italic_font',
     'kitten_alias',
     'kitty_mod',
@@ -437,7 +434,7 @@ option_names = (
     'remember_window_position',
     'remember_window_size',
     'remote_control_password',
-    'render_interval',
+    'repaint_delay',
     'resize_debounce_time',
     'resize_in_steps',
     'restore_session_after_logout',
@@ -471,6 +468,7 @@ option_names = (
     'startup_session',
     'strip_trailing_spaces',
     'symbol_map',
+    'sync_to_monitor',
     'tab_activity_symbol',
     'tab_bar_align',
     'tab_bar_background',
@@ -571,7 +569,6 @@ class Options:
     collapse_window_margins: bool = False
     command_on_bell: list[str] = ['none']
     confirm_os_window_close: tuple[int, bool] = (-1, False)
-    confirm_quit_on_logout: bool = True
     copy_on_select: str = ''
     cursor: kitty.fast_data_types.Color | None = Color(204, 204, 204)
     cursor_beam_thickness: float = 1.5
@@ -583,7 +580,7 @@ class Options:
     cursor_trail: int = 0
     cursor_trail_color: kitty.fast_data_types.Color | None = None
     cursor_trail_decay: tuple[float, float] = (0.1, 0.4)
-    cursor_trail_start_threshold: tuple[int, int, bool] = (2, 2, False)
+    cursor_trail_start_threshold: tuple[int, int] = (2, 2)
     cursor_underline_thickness: float = 2.0
     custom_shaders: tuple[str, ...] = ()
     default_pointer_shape: choices_for_default_pointer_shape = 'beam'
@@ -604,10 +601,8 @@ class Options:
     force_ltr: bool = False
     foreground: Color = Color(221, 221, 221)
     forward_stdio: bool = False
-    gpu_driver: tuple[str, ...] = ('metal', 'vulkan', 'opengl', 'software')
     hide_window_decorations: int = 0
     hyperlink_target_position: choices_for_hyperlink_target_position = 'top'
-    ime_preedit_style: ImePreeditStyle = ImePreeditStyle(bold=False, dim=False, italic=True, reverse=False, strikethrough=False, underline=5, underline_color=None)
     inactive_border_color: Color = Color(204, 204, 204)
     inactive_tab_background: Color = Color(153, 153, 153)
     inactive_tab_font_style: tuple[bool, bool] = (False, False)
@@ -615,6 +610,7 @@ class Options:
     inactive_text_alpha: float = 1.0
     initial_window_height: tuple[int, str] = (400, 'px')
     initial_window_width: tuple[int, str] = (640, 'px')
+    input_delay: int = 3
     italic_font: FontSpec = FontSpec(family=None, style=None, postscript_name=None, full_name=None, system='auto', axes=(), variable_name=None, features=(), created_from_string='auto')
     kitty_mod: int = 5
     linux_bell_theme: str = '__custom'
@@ -657,7 +653,7 @@ class Options:
     remap_modifiers: dict[int, int] = {}
     remember_window_position: bool = False
     remember_window_size: bool = True
-    render_interval: RenderInterval = RenderInterval(sync_to_monitor=True, min_interval=0.0)
+    repaint_delay: int = 10
     resize_debounce_time: tuple[float, float] = (0.1, 0.5)
     resize_in_steps: bool = False
     restore_session_after_logout: bool = False
@@ -690,6 +686,7 @@ class Options:
     single_window_padding_width: FloatEdges = FloatEdges(left=-1.0, top=-1.0, right=-1.0, bottom=-1.0)
     startup_session: str | None = None
     strip_trailing_spaces: choices_for_strip_trailing_spaces = 'never'
+    sync_to_monitor: bool = True
     tab_activity_symbol: str = ''
     tab_bar_align: choices_for_tab_bar_align = 'start'
     tab_bar_background: kitty.fast_data_types.Color | None = None
@@ -718,7 +715,7 @@ class Options:
     undercurl_style: choices_for_undercurl_style = 'thin-sparse'
     underline_exclusion: tuple[float, typing.Literal['', 'px', 'pt']] = (1.0, '')
     underline_hyperlinks: choices_for_underline_hyperlinks = 'hover'
-    update_check_interval: float = 24.0
+    update_check_interval: float = 0.0
     url_color: Color = Color(0, 135, 189)
     url_excluded_characters: str = ''
     url_prefixes: tuple[str, ...] = ('file', 'ftp', 'ftps', 'gemini', 'git', 'gopher', 'http', 'https', 'irc', 'ircs', 'kitty', 'mailto', 'news', 'sftp', 'ssh')

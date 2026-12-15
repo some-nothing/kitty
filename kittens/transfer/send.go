@@ -126,7 +126,7 @@ func NewFile(opts *Options, local_path, expanded_local_path string, file_id int,
 		local_path: local_path, expanded_local_path: expanded_local_path, file_id: fmt.Sprintf("%x", file_id),
 		stat_result: stat_result, file_type: file_type, display_name: wcswidth.StripEscapeCodes(local_path),
 		file_hash: FileHash{uint64(stat.Dev), stat.Ino}, mtime: stat_result.ModTime(),
-		file_size:   stat_result.Size(),
+		file_size: stat_result.Size(), bytes_to_transmit: stat_result.Size(),
 		permissions: stat_result.Mode().Perm(), remote_path: filepath.ToSlash(get_remote_path(local_path, remote_base)),
 		rsync_capable:       file_type == FileType_regular && stat_result.Size() > 4096,
 		compression_capable: file_type == FileType_regular && stat_result.Size() > 4096 && should_be_compressed(expanded_local_path, opts.Compress),
@@ -271,17 +271,6 @@ func files_for_send(opts *Options, args []string) (files []*File, err error) {
 			files = slices.Delete(files, idx, idx+1)
 		}
 	}
-	// The receiver reports file data and encoded link targets, but no bytes for directories.
-	for _, f := range files {
-		switch f.file_type {
-		case FileType_regular:
-			f.bytes_to_transmit = f.file_size
-		case FileType_link:
-			f.bytes_to_transmit = int64(len(f.hard_link_target))
-		case FileType_symlink:
-			f.bytes_to_transmit = int64(len(f.symbolic_link_target))
-		}
-	}
 	return files, nil
 }
 
@@ -394,9 +383,10 @@ func (self *SendManager) initialize() {
 	self.current_chunk_for_file_id = ""
 	self.prefix = fmt.Sprintf("\x1b]%d;id=%s;", kitty.FileTransferCode, self.request_id)
 	self.suffix = "\x1b\\"
-	self.progress_tracker.total_size_of_all_files = 0
 	for _, f := range self.files {
-		self.progress_tracker.total_size_of_all_files += f.bytes_to_transmit
+		if f.file_size > 0 {
+			self.progress_tracker.total_size_of_all_files += f.file_size
+		}
 	}
 	self.progress_tracker.total_bytes_to_transfer = self.progress_tracker.total_size_of_all_files
 }
@@ -537,7 +527,7 @@ func (self *SendHandler) draw_progress() {
 		if df.err_msg != "" {
 			sc = self.ctx.Err(`✘`)
 		}
-		if df.file_type == FileType_regular && !df.transmit_started_at.IsZero() {
+		if df.file_type == FileType_regular {
 			self.draw_progress_for_current_file(df, sc, true)
 		} else {
 			self.lp.QueueWriteString(sc + ` ` + df.display_name + ` ` + self.ctx.Dim(self.ctx.Italic(df.file_type.String())))
@@ -580,8 +570,6 @@ func (self *SendHandler) draw_progress() {
 			secs_so_far: now.Sub(p.started_at).Seconds(), is_complete: is_complete,
 			bytes_per_sec: safe_divide(p.transfered_stats_amt, p.transfered_stats_interval.Abs().Seconds()),
 		})
-	} else if is_complete {
-		self.lp.QueueWriteString(`No file data was transferred`)
 	} else {
 		self.lp.QueueWriteString(`File data transfer has not yet started`)
 	}
@@ -1055,22 +1043,14 @@ func (self *SendHandler) start_transfer() (err error) {
 	if self.manager.active_file() == nil {
 		self.manager.activate_next_ready_file()
 	}
-	// Directories and files rejected by the receiver need no data
-	no_data_needed := self.manager.active_file() == nil && self.manager.all_acknowledged
-	if self.manager.active_file() == nil && !no_data_needed {
-		return
+	if self.manager.active_file() != nil {
+		self.transmit_started = true
+		self.manager.progress_tracker.start_transfer()
+		if err = self.transmit_next_chunk(); err != nil {
+			return
+		}
+		self.draw_progress()
 	}
-	self.transmit_started = true
-	self.manager.progress_tracker.start_transfer()
-	if no_data_needed {
-		// progress is drawn once the finish command has been written
-		self.transfer_finished()
-		return
-	}
-	if err = self.transmit_next_chunk(); err != nil {
-		return
-	}
-	self.draw_progress()
 	return
 }
 
@@ -1101,7 +1081,17 @@ func (self *SendHandler) on_text(text string, from_key_event, in_bracketed_paste
 	if self.check_paths_printed && !self.transmit_started {
 		switch strings.ToLower(text) {
 		case "y":
-			return self.start_transfer()
+			err := self.start_transfer()
+			if err != nil {
+				return err
+			}
+			if self.manager.all_acknowledged {
+				if err = self.refresh_progress(0); err != nil {
+					return err
+				}
+				self.transfer_finished()
+			}
+			return nil
 		case "n":
 			self.failed_files = nil
 			self.abort_transfer()
