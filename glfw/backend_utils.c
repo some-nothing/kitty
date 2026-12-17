@@ -561,9 +561,13 @@ createAnonymousFile(off_t size) {
         return -1;
     }
 
-    name = calloc(strlen(path) + sizeof(template), 1);
-    strcpy(name, path);
-    strcat(name, template);
+    const size_t name_sz = strlen(path) + sizeof(template);
+    name = calloc(name_sz, 1);
+    if (!name) {
+        errno = ENOMEM;
+        return -1;
+    }
+    snprintf(name, name_sz, "%s%s", path, template);
 
     fd = createTmpfileCloexec(name);
 

@@ -9,23 +9,23 @@
 
 #define BANNED(func) sorry_##func##_is_a_banned_function
 
-#undef strcpy
-#define strcpy(x, y) BANNED(strcpy)
-#undef strcat
-#define strcat(x, y) BANNED(strcat)
+#undef strcpy // Flawfinder: ignore, this bans the function
+#define strcpy(x, y) BANNED(strcpy) // Flawfinder: ignore, this bans the function
+#undef strcat // Flawfinder: ignore, this bans the function
+#define strcat(x, y) BANNED(strcat) // Flawfinder: ignore, this bans the function
 #undef strncpy
 #define strncpy(x, y, n) BANNED(strncpy)
 #undef strncat
 #define strncat(x, y, n) BANNED(strncat)
 
-#undef sprintf
-#undef vsprintf
+#undef sprintf // Flawfinder: ignore, this bans the function
+#undef vsprintf // Flawfinder: ignore, this bans the function
 #ifdef HAVE_VARIADIC_MACROS
-#define sprintf(...) BANNED(sprintf)
-#define vsprintf(...) BANNED(vsprintf)
+#define sprintf(...) BANNED(sprintf) // Flawfinder: ignore, this bans the function
+#define vsprintf(...) BANNED(vsprintf) // Flawfinder: ignore, this bans the function
 #else
-#define sprintf(buf, fmt, arg) BANNED(sprintf)
-#define vsprintf(buf, fmt, arg) BANNED(vsprintf)
+#define sprintf(buf, fmt, arg) BANNED(sprintf) // Flawfinder: ignore, this bans the function
+#define vsprintf(buf, fmt, arg) BANNED(vsprintf) // Flawfinder: ignore, this bans the function
 #endif
 
 #undef gmtime

@@ -175,7 +175,7 @@ _glfwInputError(int code, const char *format, ...) {
     } else error = &_glfwMainThreadError;
 
     error->code = code;
-    strcpy(error->description, description);
+    snprintf(error->description, sizeof(error->description), "%s", description);
 
     if (_glfwErrorCallback) _glfwErrorCallback(code, description);
 }
