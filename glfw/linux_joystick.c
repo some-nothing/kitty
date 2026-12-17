@@ -145,14 +145,14 @@ openJoystickDevice(const char *path) {
 
     char name[256] = "";
 
-    if (ioctl(linjs.fd, (int32_t)EVIOCGNAME(sizeof(name)), name) < 0) strncpy(name, "Unknown", sizeof(name));
+    if (ioctl(linjs.fd, (int32_t)EVIOCGNAME(sizeof(name)), name) < 0) snprintf(name, sizeof(name), "%s", "Unknown");
 
     char guid[33] = "";
 
     // Generate a joystick GUID that matches the SDL 2.0.5+ one
     if (id.vendor && id.product && id.version) {
-        sprintf(
-            guid,
+        snprintf(
+            guid, sizeof(guid),
             "%02x%02x0000%02x%02x0000%02x%02x0000%02x%02x0000",
             id.bustype & 0xff,
             id.bustype >> 8,
@@ -163,8 +163,8 @@ openJoystickDevice(const char *path) {
             id.version & 0xff,
             id.version >> 8);
     } else {
-        sprintf(
-            guid,
+        snprintf(
+            guid, sizeof(guid),
             "%02x%02x0000%02x%02x%02x%02x%02x%02x%02x%02x%02x%02x%02x00",
             id.bustype & 0xff,
             id.bustype >> 8,
