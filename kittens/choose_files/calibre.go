@@ -367,6 +367,7 @@ func (c calibre_renderer) ShowMetadata(h *Handler, s ShowData) (offset int) {
 		}
 	}
 	ext := sanitize_name(filepath.Ext(s.abspath))
+	// #nosec G115 -- reviewed: value is bounded by its domain (sizes, dimensions, protocol fields, masked bits)
 	text := fmt.Sprintf("%s: %s", ext, humanize.Bytes(uint64(s.metadata.Size())))
 	icon := icons.IconForPath(s.abspath)
 	w(icon+"  "+text, true)

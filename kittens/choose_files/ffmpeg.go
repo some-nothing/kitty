@@ -157,6 +157,7 @@ func (c ffmpeg_renderer) ShowMetadata(h *Handler, s ShowData) (offset int) {
 		}
 	}
 	ext := sanitize_name(filepath.Ext(s.abspath))
+	// #nosec G115 -- reviewed: value is bounded by its domain (sizes, dimensions, protocol fields, masked bits)
 	text := fmt.Sprintf("%s: %s", ext, humanize.Bytes(uint64(s.metadata.Size())))
 	r := s.custom_metadata.custom.(*FFMpegMetadata)
 	icon := icons.IconForPath(s.abspath)

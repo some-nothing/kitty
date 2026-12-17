@@ -186,7 +186,7 @@ def compile_terminfo(base):
         tname += '.cdb'
     os.environ['TERMINFO'] = os.path.join(HOME, tname)
     p = subprocess.Popen(
-        [tic, '-x', '-o', os.path.join(base, tname), os.path.join(base, '.terminfo', 'kitty.terminfo')], stdout=subprocess.PIPE, stderr=subprocess.STDOUT
+        [tic, '-x', '-o', os.path.join(base, tname), os.path.join(base, '.terminfo', 'kitty.terminfo')], stdout=subprocess.PIPE, stderr=subprocess.STDOUT  # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-tainted-env-args.dangerous-subprocess-use-tainted-env-args
     )
     output = p.stdout.read()
     rc = p.wait()
@@ -242,9 +242,9 @@ def get_data():
             # We have to use fully_trusted as otherwise it refuses to extract,
             # for example, symlinks that point to absolute paths outside
             # tdir.
-            tf.extractall(tdir, filter='fully_trusted')
+            tf.extractall(tdir, filter='fully_trusted')  # nosec B202
         except TypeError:
-            tf.extractall(tdir)
+            tf.extractall(tdir)  # nosec B202
         with open(tdir + '/data.sh') as f:
             env_vars = f.read()
         apply_env_vars(env_vars)

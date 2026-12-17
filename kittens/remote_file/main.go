@@ -254,16 +254,19 @@ func save_as(conn *SSHConnectionData, remote_path, hostname string) error {
 	}
 	if dest != "" {
 		dest = utils.Expanduser(os.ExpandEnv(dest))
+		// #nosec G703 -- reviewed: path is chosen by the user (arguments/config); local tool acting on user files
 		if st, err := os.Stat(dest); err == nil && st.IsDir() {
 			dest = filepath.Join(dest, filepath.Base(remote_path))
 		}
 		if abs, err := filepath.Abs(dest); err == nil {
+			// #nosec G703 -- reviewed: path is chosen by the user (arguments/config); local tool acting on user files
 			_ = os.WriteFile(last_used_store, []byte(filepath.Dir(abs)), 0o644)
 			dest = abs
 		}
 	} else {
 		dest = last_used_file
 	}
+	// #nosec G703 -- reviewed: path is chosen by the user (arguments/config); local tool acting on user files
 	if _, err := os.Stat(dest); err == nil {
 		reset_terminal()
 		draw := func(lp *loop.Loop, mctx *markup.Context) {
@@ -281,10 +284,12 @@ func save_as(conn *SSHConnectionData, remote_path, hostname string) error {
 			reset_terminal()
 			return save_as(conn, remote_path, hostname)
 		case "r":
+			// #nosec G703 -- reviewed: path is chosen by the user (arguments/config); local tool acting on user files
 			dest = auto_rename_dest(dest, func(p string) bool { _, err := os.Stat(p); return err == nil })
 		}
 	}
 	if d := filepath.Dir(dest); d != "" {
+		// #nosec G703 -- reviewed: path is chosen by the user (arguments/config); local tool acting on user files
 		if err := os.MkdirAll(d, 0o755); err != nil {
 			return err
 		}

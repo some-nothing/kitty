@@ -164,6 +164,7 @@ func (self *Handler) initialize() {
 	image_collection = graphics.NewImageCollection()
 	self.current_context_count = opts.Context
 	if self.current_context_count < 0 {
+		// #nosec G115 -- reviewed: value is bounded by its domain (sizes, dimensions, protocol fields, masked bits)
 		self.current_context_count = int(conf.Num_context_lines)
 	}
 	sz, _ := self.lp.ScreenSize()

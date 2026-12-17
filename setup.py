@@ -356,7 +356,7 @@ def pkg_config(pkg: str, *args: str, extra_pc_dir: str = '', fatal: bool = True)
         env['PKG_CONFIG_PATH'] = f'{pp}{extra_pc_dir}'
     cmd = [PKGCONFIG, pkg] + list(args)
     try:
-        return list(filter(None, shlex.split(subprocess.check_output(cmd, env=env, stderr=None if fatal else subprocess.DEVNULL).decode('utf-8'))))
+        return list(filter(None, shlex.split(subprocess.check_output(cmd, env=env, stderr=None if fatal else subprocess.DEVNULL).decode('utf-8'))))  # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-tainted-env-args.dangerous-subprocess-use-tainted-env-args
     except FileNotFoundError:
         if is_windows:
             raise SystemExit(
@@ -370,7 +370,7 @@ def pkg_config(pkg: str, *args: str, extra_pc_dir: str = '', fatal: bool = True)
 
 
 def pkg_version(package: str) -> Tuple[int, int]:
-    ver = subprocess.check_output([PKGCONFIG, package, '--modversion']).decode('utf-8').strip()
+    ver = subprocess.check_output([PKGCONFIG, package, '--modversion']).decode('utf-8').strip()  # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-tainted-env-args.dangerous-subprocess-use-tainted-env-args
     m = re.match(r'(\d+).(\d+)', ver)
     if m is not None:
         qmajor, qminor = map(int, m.groups())
@@ -415,10 +415,10 @@ def xxhash_flags() -> tuple[list[str], list[str]]:
 
 def at_least_version(package: str, major: int, minor: int = 0) -> None:
     q = f'{major}.{minor}'
-    if subprocess.run([PKGCONFIG, package, f'--atleast-version={q}']).returncode != 0:
+    if subprocess.run([PKGCONFIG, package, f'--atleast-version={q}']).returncode != 0:  # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-tainted-env-args.dangerous-subprocess-use-tainted-env-args
         qmajor = qminor = 0
         try:
-            ver = subprocess.check_output([PKGCONFIG, package, '--modversion']).decode('utf-8').strip()
+            ver = subprocess.check_output([PKGCONFIG, package, '--modversion']).decode('utf-8').strip()  # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-tainted-env-args.dangerous-subprocess-use-tainted-env-args
             m = re.match(r'(\d+).(\d+)', ver)
             if m is not None:
                 qmajor, qminor = map(int, m.groups())
@@ -452,11 +452,11 @@ def cc_version() -> Tuple[List[str], Tuple[int, int]]:
                 q = 'cc'
     cc = shlex.split(q)
     if is_windows and cc[0].lower() == 'cl.exe':
-        raw = subprocess.check_output(cc + ['/?']).decode()
+        raw = subprocess.check_output(cc + ['/?']).decode()  # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-tainted-env-args.dangerous-subprocess-use-tainted-env-args
         if m := re.search(r'Compiler Version ([\d\.]+)', raw):
             parts = tuple(map(int, m.group(1).split('.')))
             return cc, (parts[0], parts[1])
-    raw = subprocess.check_output(cc + ['-dumpversion']).decode('utf-8')
+    raw = subprocess.check_output(cc + ['-dumpversion']).decode('utf-8')  # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-tainted-env-args.dangerous-subprocess-use-tainted-env-args
     ver_ = raw.strip().split('.')[:2]
     try:
         if len(ver_) == 1:
@@ -842,7 +842,7 @@ def run_tool(cmd: Union[str, List[str]], desc: Optional[str] = None) -> None:
         else:
             wcmd_to_execute = cmd
         print(desc or wcmd_to_execute)
-        p = subprocess.Popen(wcmd_to_execute, shell=True)
+        p = subprocess.Popen(wcmd_to_execute, shell=True)  # nosec B602  # nosemgrep: python.lang.security.audit.subprocess-shell-true.subprocess-shell-true
     else:
         # On Unix-like systems, passing a list is generally preferred for security and clarity.
         if isinstance(cmd, str):

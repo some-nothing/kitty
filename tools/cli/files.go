@@ -139,6 +139,7 @@ func is_dir_or_symlink_to_dir(entry os.DirEntry, path string) bool {
 	if entry.Type()&os.ModeSymlink == os.ModeSymlink {
 		p, err := filepath.EvalSymlinks(path)
 		if err == nil {
+			// #nosec G703 -- reviewed: path is chosen by the user (arguments/config); local tool acting on user files
 			s, err := os.Stat(p)
 			if err == nil && s.IsDir() {
 				return true

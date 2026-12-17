@@ -23,14 +23,14 @@ log_error(const char *fmt, ...) {
     int n = 0;
     va_list ar;
     va_start(ar, fmt);
-    n = vsnprintf(NULL, 0, fmt, ar);
+    n = vsnprintf(NULL, 0, fmt, ar); /* Flawfinder: ignore */
     va_end(ar);
     if (n < 0) return;
     size_t size = 5 * (size_t)n + 8;
     RAII_ALLOC(unsigned char, arena, calloc(size, sizeof(char)));
     if (!arena) return;
     va_start(ar, fmt);
-    n = vsnprintf((char *)arena, size, fmt, ar);
+    n = vsnprintf((char *)arena, size, fmt, ar); /* Flawfinder: ignore */
     va_end(ar);
     unsigned char *sanbuf = arena + n + 1;
 

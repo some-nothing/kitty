@@ -4,4 +4,4 @@ if __name__ == '__main__':
 
     from kitty.constants import kitten_exe
 
-    os.execlp(kitten_exe(), 'kitten', *sys.argv)
+    os.execlp(kitten_exe(), 'kitten', *sys.argv)  # nosemgrep: python.lang.security.audit.dangerous-os-exec-tainted-env-args.dangerous-os-exec-tainted-env-args

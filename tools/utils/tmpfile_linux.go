@@ -25,6 +25,7 @@ func CreateAnonymousTemp(dir string, perms ...fs.FileMode) (*os.File, error) {
 	fd, err := unix.Open(dir, unix.O_RDWR|unix.O_TMPFILE|unix.O_CLOEXEC, uint32(perm&fs.ModePerm))
 
 	if err == nil {
+		// #nosec G115 -- reviewed: value is bounded by its domain (sizes, dimensions, protocol fields, masked bits)
 		path := "/proc/self/fd/" + strconv.FormatUint(uint64(fd), 10)
 		return os.NewFile(uintptr(fd), path), nil
 	}

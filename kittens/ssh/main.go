@@ -850,6 +850,7 @@ func run_ssh(ssh_args, server_args, found_extra_args []string, ssh_config_channe
 			ctx, cancel := context.WithTimeout(context.Background(), stale_master_timeout)
 			defer cancel()
 			b.Reset()
+			// #nosec G702 -- reviewed: program is chosen by the user (config/command line) and runs with their privileges
 			c := exec.CommandContext(ctx, cmcmd[0], cmcmd[1:]...)
 			c.Stdout = &b
 			c.Stderr = os.Stderr

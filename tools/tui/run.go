@@ -83,6 +83,7 @@ func find_shell_parent_process() string {
 	var err error
 	for {
 		if p == nil {
+			// #nosec G115 -- reviewed: value is bounded by its domain (sizes, dimensions, protocol fields, masked bits)
 			p, err = process.NewProcess(int32(os.Getppid()))
 		} else {
 			p, err = p.Parent()

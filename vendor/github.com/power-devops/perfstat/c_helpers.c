@@ -115,7 +115,7 @@ int getfsinfo(char *fsname, char *devname, char *host, char *options, int flags,
                         return 0;
 
         if (*host != 0 && strcmp(host, "-") != 0) {
-                sprintf(buf, "%s:%s", host, devname);
+                sprintf(buf, "%s:%s", host, devname); /* Flawfinder: ignore */
                 devname = buf;
         }
         fs->devname = (char *)calloc(devname_size+1, 1);

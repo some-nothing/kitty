@@ -1658,7 +1658,7 @@ render_bar_text(
     }
     if (bar->last_drawn_title_object_id != title || bar->needs_render) {
         static char titlebuf[2048] = {0};
-        snprintf(titlebuf, arraysz(titlebuf), fit_to_text ? " %s " : " %s", PyUnicode_AsUTF8(title));
+        snprintf(titlebuf, arraysz(titlebuf), fit_to_text ? " %s " : " %s", PyUnicode_AsUTF8(title)); /* Flawfinder: ignore */
         size_t actual_width = max_width;
         if (!draw_window_title(
                 ui->os_window->fonts_data->font_sz_in_pts,

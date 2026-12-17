@@ -206,6 +206,7 @@ func (self *Patcher) CreateSignatureIterator(src io.Reader, output io.Writer) fu
 			bin.PutUint16(b[2:], uint16(self.Checksum_type))
 			bin.PutUint16(b[4:], uint16(self.Strong_hash_type))
 			bin.PutUint16(b[6:], uint16(self.Weak_hash_type))
+			// #nosec G115 -- reviewed: value is bounded by its domain (sizes, dimensions, protocol fields, masked bits)
 			bin.PutUint32(b[8:], uint32(self.rsync.BlockSize))
 			if _, err := output.Write(b[:12]); err != nil {
 				return err

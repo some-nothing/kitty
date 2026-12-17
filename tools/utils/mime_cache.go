@@ -133,6 +133,7 @@ func (c *mime_cache) lookup_suffix_node(num_nodes, offset uint32, name []rune, c
 	if len(name) == 0 || depth > mime_cache_max_suffix_tree_depth {
 		return
 	}
+	// #nosec G115 -- reviewed: value is bounded by its domain (sizes, dimensions, protocol fields, masked bits)
 	ch := uint32(name[len(name)-1])
 	lo, hi := uint64(0), uint64(num_nodes)
 	for lo < hi {

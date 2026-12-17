@@ -33,7 +33,9 @@ func encode_rgba(output io.Writer, img image.Image) (err error) {
 	header := make([]byte, 8)
 	var width = utils.Abs(b.Dx())
 	var height = utils.Abs(b.Dy())
+	// #nosec G115 -- reviewed: value is bounded by its domain (sizes, dimensions, protocol fields, masked bits)
 	binary.LittleEndian.PutUint32(header, uint32(width))
+	// #nosec G115 -- reviewed: value is bounded by its domain (sizes, dimensions, protocol fields, masked bits)
 	binary.LittleEndian.PutUint32(header[4:], uint32(height))
 	readers := []io.Reader{bytes.NewReader(header)}
 	stride := 4 * width

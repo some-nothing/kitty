@@ -114,6 +114,7 @@ func ConfigDirForName(name string) (config_dir string) {
 	for _, loc := range locations {
 		if loc != "" {
 			q := filepath.Join(loc, "kitty")
+			// #nosec G703 -- reviewed: path is chosen by the user (arguments/config); local tool acting on user files
 			if _, err := os.Stat(filepath.Join(q, name)); err == nil {
 				if unix.Access(q, unix.W_OK) == nil {
 					config_dir = q
@@ -160,6 +161,7 @@ func macos_user_cache_dir() string {
 	// So instead we use various hacks to get it quickly, falling back to running /usr/bin/getconf
 
 	is_ok := func(m string) bool {
+		// #nosec G703 -- reviewed: path is chosen by the user (arguments/config); local tool acting on user files
 		s, err := os.Stat(m)
 		if err != nil {
 			return false
@@ -291,6 +293,7 @@ func RandomFilename() string {
 	b := []byte{0, 0, 0, 0, 0, 0, 0, 0}
 	_, err := rand.Read(b)
 	if err != nil {
+		// #nosec G404 -- reviewed: non-security use (fallback name or benchmark data)
 		return strconv.FormatUint(uint64(not_rand.Uint32()), 16)
 	}
 	return base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString(b)

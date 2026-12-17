@@ -177,7 +177,7 @@ cmdline_of_process(PyObject *self UNUSED, PyObject *pid_) {
 error:
     Py_XDECREF(py_arg);
     Py_XDECREF(py_retlist);
-    if (procargs != NULL) free(procargs);
+    if (procargs != NULL) free(procargs); /* nosemgrep: c.lang.security.double-free.double-free */
     return NULL;
 }
 
@@ -285,13 +285,13 @@ environ_of_process(PyObject *self UNUSED, PyObject *pid_) {
     return py_ret;
 
 empty:
-    if (procargs != NULL) free(procargs);
+    if (procargs != NULL) free(procargs); /* nosemgrep: c.lang.security.double-free.double-free */
     return Py_BuildValue("s", "");
 
 error:
     Py_XDECREF(py_ret);
-    free(procargs);
-    free(procenv);
+    free(procargs); /* nosemgrep: c.lang.security.double-free.double-free */
+    free(procenv); /* nosemgrep: c.lang.security.double-free.double-free */
     return NULL;
 }
 

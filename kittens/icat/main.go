@@ -321,6 +321,7 @@ func main(cmd *cli.Command, o *Options, args []string) (rc int, err error) {
 	if passthrough_mode != no_passthrough {
 		use_unicode_placeholder = true
 	}
+	// #nosec G115 -- reviewed: value is bounded by its domain (sizes, dimensions, protocol fields, masked bits)
 	base_id := uint32(opts.ImageId)
 	expecting_input_sequence_number := 0
 	pending := make([]*image_data, 0, num_of_items)

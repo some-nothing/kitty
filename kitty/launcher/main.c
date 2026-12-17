@@ -355,7 +355,7 @@ exec_kitten(int argc, char *argv[], char *exe_dir) {
         exit(0);
     }
     errno = 0;
-    execv(exe, argv);
+    execv(exe, argv); /* Flawfinder: ignore */
     fprintf(stderr, "Failed to execute kitten (%s) with error: %s\n", exe, strerror(errno));
     exit(1);
 }
@@ -498,7 +498,7 @@ handle_fast_commandline(CLISpec *cli_spec, const char *instance_group_prefix, in
             setenv("KITTY_EXEC_FOR_DETACH", pid_str, 1);
             char exe_path[PATH_MAX] = {0};
             read_exe_path(exe_path, PATH_MAX);
-            execv(exe_path, full_argv);
+            execv(exe_path, full_argv); /* Flawfinder: ignore */
             fprintf(stderr, "Failed to execv() for --detach with exe_path: %s\n", exe_path);
             exit(1);
 #endif

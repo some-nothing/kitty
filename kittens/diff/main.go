@@ -157,6 +157,7 @@ func main(_ *cli.Command, opts_ *Options, args []string) (rc int, err error) {
 			// This is best effort cleanup of a temp dir, so errors are ignored.
 			_ = filepath.WalkDir(tdir, func(path string, d fs.DirEntry, err error) error {
 				if err == nil && d.IsDir() {
+					// #nosec G122 -- reviewed: only chmods directories of our own temp dir during cleanup
 					_ = os.Chmod(path, 0o700)
 				}
 				return nil

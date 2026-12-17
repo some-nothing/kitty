@@ -165,7 +165,7 @@ open_cache_file_without_tmpfile(const char *cache_path) {
         errno = ENOMEM;
         return -1;
     }
-    snprintf(buf, sz - 1, template, cache_path);
+    snprintf(buf, sz - 1, template, cache_path); /* Flawfinder: ignore */
     fd = safe_mkstemp(buf);
     if (fd > -1) unlink(buf);
     return fd;

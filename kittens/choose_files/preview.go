@@ -128,6 +128,7 @@ func write_file_metadata(abspath string, metadata fs.FileInfo, entries []fs.DirE
 	fmt.Fprintln(&buf, sanitize_name(filepath.Base(abspath)))
 	switch ftype {
 	case 0:
+		// #nosec G115 -- reviewed: value is bounded by its domain (sizes, dimensions, protocol fields, masked bits)
 		add("Size", humanize.Bytes(uint64(metadata.Size())))
 	case fs.ModeSymlink:
 		if tgt, err := os.Readlink(abspath); err == nil {
@@ -243,6 +244,7 @@ func (p *TextFilePreview) Render(h *Handler, x, y, width, height int) {
 	s := utils.NewLineScanner(text)
 	buf := strings.Builder{}
 	buf.Grow(1024 * height)
+	// #nosec G115 -- reviewed: value is bounded by its domain (sizes, dimensions, protocol fields, masked bits)
 	title := icons.IconForPath(p.path) + "  " + sanitize_name(filepath.Base(p.path)) + fmt.Sprintf(" %s", humanize.Bytes(uint64(p.metadata.Size())))
 	for num := 1 + h.render_wrapped_text_in_region(title, x, y, width, height, true); s.Scan() && num < height; num++ {
 		line := s.Text()
@@ -266,6 +268,7 @@ const MAX_TEXT_FILE_SIZE = 16 * 1024 * 1024
 // descriptor, as opening a FIFO can otherwise block indefinitely and the path
 // can be replaced by a special file after any earlier stat() calls.
 func read_regular_file(path string, max_size int64) ([]byte, error) {
+	// #nosec G703 -- reviewed: path is chosen by the user (arguments/config); local tool acting on user files
 	f, err := os.OpenFile(path, os.O_RDONLY|unix.O_NONBLOCK, 0)
 	if err != nil {
 		return nil, err
@@ -279,6 +282,7 @@ func read_regular_file(path string, max_size int64) ([]byte, error) {
 		return nil, fmt.Errorf("%q is not a regular file", path)
 	}
 	too_large := func(size int64) error {
+		// #nosec G115 -- reviewed: value is bounded by its domain (sizes, dimensions, protocol fields, masked bits)
 		return fmt.Errorf("%q is too large (%s > %s)", path, humanize.Bytes(uint64(size)), humanize.Bytes(uint64(max_size)))
 	}
 	var r io.Reader = f

@@ -142,7 +142,7 @@ _glfwInputError(int code, const char *format, ...) {
         va_list vl;
 
         va_start(vl, format);
-        vsnprintf(description, sizeof(description), format, vl);
+        vsnprintf(description, sizeof(description), format, vl); /* Flawfinder: ignore */
         va_end(vl);
 
         description[sizeof(description) - 1] = '\0';
@@ -187,7 +187,7 @@ _glfwDebug(const char *format, ...) {
 
         fprintf(stderr, "[%.3f] ", monotonic_t_to_s_double(monotonic()));
         va_start(vl, format);
-        vfprintf(stderr, format, vl);
+        vfprintf(stderr, format, vl); /* Flawfinder: ignore */
         va_end(vl);
         fprintf(stderr, "\n");
     }

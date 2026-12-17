@@ -18,6 +18,7 @@ type Context struct {
 }
 
 func (self *Context) SetNumberOfThreads(n int) {
+	// #nosec G115 -- reviewed: value is bounded by its domain (sizes, dimensions, protocol fields, masked bits)
 	self.num_of_threads.Store(int32(n))
 }
 

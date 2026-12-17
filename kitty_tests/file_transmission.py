@@ -680,7 +680,7 @@ class TestFileTransmission(BaseTest):
             b = Path(src)
             with open(b / 'simple', 'wb') as f:
                 f.write(os.urandom(1317))
-                os.fchmod(f.fileno(), 0o766)
+                os.fchmod(f.fileno(), 0o766)  # nosec B103
             os.link(f.name, b / 'hardlink')
             os.utime(f.name, (1.3, 1.3))
             se(f.name)

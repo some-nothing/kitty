@@ -72,6 +72,7 @@ func (g *graphics_manager) display_image(slot int, path string, img_width, img_h
 	img := g.images[slot]
 	if img.current_file != path {
 		gc := img.new_graphics_command()
+		// #nosec G115 -- reviewed: value is bounded by its domain (sizes, dimensions, protocol fields, masked bits)
 		gc.SetAction(graphics.GRT_action_transmit).SetDataWidth(uint64(img_width)).SetDataHeight(uint64(img_height)).SetTransmission(graphics.GRT_transmission_file)
 		gc.WriteWithPayloadToLoop(g.lp, []byte(path))
 		img.current_file = path

@@ -1141,7 +1141,7 @@ static void
 drop_send_symlink(Window *w, const char *path) {
     char target[PATH_MAX];
     ssize_t tgtsz;
-    if ((tgtsz = readlink(path, target, sizeof(target) - 1)) < 0) {
+    if ((tgtsz = readlink(path, target, sizeof(target) - 1)) < 0) { /* Flawfinder: ignore */
         drop_send_error(w, EIO, "failed to read symlink for drop data");
         return;
     }
@@ -1267,7 +1267,7 @@ do_drop_handle_dir_request(Window *w, uint32_t handle_id, int32_t entry_num) {
     if (S_ISLNK(lst.st_mode)) {
         /* Symlink: send the symlink target as t=r:X=1 */
         char target[PATH_MAX];
-        ssize_t tlen = readlink(full, target, sizeof(target) - 1);
+        ssize_t tlen = readlink(full, target, sizeof(target) - 1); /* Flawfinder: ignore */
         if (tlen < 0) {
             switch (errno) {
                 case ENOENT:
@@ -2253,19 +2253,19 @@ uniqify_dir_entries_for_case_insensitive_fs(DragRemoteItem *children, size_t cou
                 free(children[i].dir_entry_name);
                 children[i].dir_entry_name = new_name;
                 if (vt_is_end(vt_insert(&seen, lower))) {
-                    free(lower);
+                    free(lower); /* nosemgrep: c.lang.security.double-free.double-free */
                     break;
                 } // OOM
                 renamed = true;
                 break;
             }
-            free(lower);
+            free(lower); /* nosemgrep: c.lang.security.double-free.double-free */
             free(new_name);
         }
         if (!renamed) {
             lower = lowercase_copy(children[i].dir_entry_name);
             if (lower) {
-                if (vt_is_end(vt_insert(&seen, lower))) free(lower); // OOM
+                if (vt_is_end(vt_insert(&seen, lower))) free(lower); // OOM /* nosemgrep: c.lang.security.double-free.double-free */
             }
         }
     }

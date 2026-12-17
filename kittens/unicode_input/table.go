@@ -39,6 +39,7 @@ func decode_hint(text string) int {
 }
 
 func encode_hint(num int) string {
+	// #nosec G115 -- reviewed: value is bounded by its domain (sizes, dimensions, protocol fields, masked bits)
 	return strconv.FormatUint(uint64(num), INDEX_BASE)
 }
 

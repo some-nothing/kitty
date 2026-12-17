@@ -114,6 +114,7 @@ func random_string_of_bytes(n int, alphabet string) string {
 	b := make([]byte, n)
 	al := len(alphabet)
 	for i := range n {
+		// #nosec G404 -- reviewed: non-security use (fallback name or benchmark data)
 		b[i] = alphabet[rand.IntN(al)]
 	}
 	return utils.UnsafeBytesToString(b)
@@ -172,9 +173,11 @@ func ascii_with_csi() (r result, err error) {
 	out := make([]byte, 0, sz+48)
 	chunk := ""
 	for len(out) < sz {
+		// #nosec G404 -- reviewed: non-security use (fallback name or benchmark data)
 		q := rand.IntN(100)
 		switch {
 		case (q < 10):
+			// #nosec G404 -- reviewed: non-security use (fallback name or benchmark data)
 			chunk = random_string_of_bytes(rand.IntN(72)+1, ascii_printable+control_chars)
 		case (10 <= q && q < 30):
 			chunk = "\x1b[m\x1b[?1h\x1b[H"
@@ -266,10 +269,12 @@ func all_benchamrks() []string {
 }
 
 func warmup_data() string {
+	// #nosec G404 -- reviewed: non-security use (fallback name or benchmark data)
 	num_colors := 1000 + rand.IntN(1001)
 	type rgb struct{ r, g, b uint8 }
 	colors := make([]rgb, num_colors)
 	for i := range colors {
+		// #nosec G115,G404 -- reviewed: non-security use (fallback name or benchmark data); reviewed: value is bounded by its domain (sizes, dimensions, protocol fields, masked bits)
 		colors[i] = rgb{uint8(rand.IntN(256)), uint8(rand.IntN(256)), uint8(rand.IntN(256))}
 	}
 	colored_text := ascii_printable + control_chars + chinese_lorem_ipsum

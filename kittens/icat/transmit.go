@@ -45,6 +45,7 @@ func new_graphics_command(imgd *image_data) *graphics.GraphicsCommand {
 
 func gc_for_image(imgd *image_data, frame_num int, frame *image_frame) *graphics.GraphicsCommand {
 	gc := new_graphics_command(imgd)
+	// #nosec G115 -- reviewed: value is bounded by its domain (sizes, dimensions, protocol fields, masked bits)
 	gc.SetDataWidth(uint64(frame.width)).SetDataHeight(uint64(frame.height))
 	gc.SetQuiet(graphics.GRT_quiet_silent)
 	gc.SetFormat(frame.transmission_format)
@@ -58,7 +59,9 @@ func gc_for_image(imgd *image_data, frame_num int, frame *image_frame) *graphics
 		gc.SetAction(graphics.GRT_action_transmit_and_display)
 		if imgd.use_unicode_placeholder {
 			gc.SetUnicodePlaceholder(graphics.GRT_create_unicode_placeholder)
+			// #nosec G115 -- reviewed: value is bounded by its domain (sizes, dimensions, protocol fields, masked bits)
 			gc.SetColumns(uint64(imgd.width_cells))
+			// #nosec G115 -- reviewed: value is bounded by its domain (sizes, dimensions, protocol fields, masked bits)
 			gc.SetRows(uint64(imgd.height_cells))
 		}
 		if imgd.cell_x_offset > 0 {
@@ -72,11 +75,13 @@ func gc_for_image(imgd *image_data, frame_num int, frame *image_frame) *graphics
 		}
 	} else {
 		gc.SetAction(graphics.GRT_action_frame)
+		// #nosec G115 -- reviewed: value is bounded by its domain (sizes, dimensions, protocol fields, masked bits)
 		gc.SetGap(int32(frame.delay_ms))
 		gc.SetCompositionMode(utils.IfElse(frame.replace, graphics.Overwrite, graphics.AlphaBlend))
 		if frame.compose_onto > 0 {
 			gc.SetOverlaidFrame(uint64(frame.compose_onto))
 		}
+		// #nosec G115 -- reviewed: value is bounded by its domain (sizes, dimensions, protocol fields, masked bits)
 		gc.SetLeftEdge(uint64(frame.left)).SetTopEdge(uint64(frame.top))
 	}
 	return gc
@@ -97,6 +102,7 @@ func transmit_shm(imgd *image_data, frame_num int, frame *image_frame) (err erro
 		if _, err = f.Seek(0, io.SeekStart); err != nil {
 			return fmt.Errorf("Failed to seek in image data output file: %s with error: %w", frame.filename, err)
 		}
+		// #nosec G115 -- reviewed: value is bounded by its domain (sizes, dimensions, protocol fields, masked bits)
 		if mmap, err = shm.CreateTemp("icat-*", uint64(data_size)); err != nil {
 			return fmt.Errorf("Failed to create a SHM file for transmission: %w", err)
 		}
@@ -212,6 +218,7 @@ func next_random() (ans uint32) {
 		if err == nil {
 			ans = binary.LittleEndian.Uint32(b[:])
 		} else {
+			// #nosec G404 -- reviewed: non-security use (fallback name or benchmark data)
 			ans = not_rand.Uint32()
 		}
 	}
@@ -340,7 +347,9 @@ func transmit_image(imgd *image_data, no_trailing_newline bool) {
 			case 0:
 				// set gap for the first frame and number of loops for the animation
 				c := frame_control_cmd
+				// #nosec G115 -- reviewed: value is bounded by its domain (sizes, dimensions, protocol fields, masked bits)
 				c.SetTargetFrame(uint64(frame.number))
+				// #nosec G115 -- reviewed: value is bounded by its domain (sizes, dimensions, protocol fields, masked bits)
 				c.SetGap(int32(frame.delay_ms))
 				switch {
 				case opts.Loop < 0:

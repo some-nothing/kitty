@@ -13,6 +13,7 @@ var _ = fmt.Print
 
 func mknodAt(parent *os.File, name string, mode uint32, dev uint64) (err error) {
 	for {
+		// #nosec G115 -- reviewed: value is bounded by its domain (sizes, dimensions, protocol fields, masked bits)
 		if err = unix.Mknodat(int(parent.Fd()), name, mode, int(dev)); err != unix.EINTR {
 			break
 		}

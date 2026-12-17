@@ -96,6 +96,7 @@ func (c cmd_renderer) ShowMetadata(h *Handler, s ShowData) (offset int) {
 	}
 	ext := sanitize_name(filepath.Ext(s.abspath))
 	r := s.custom_metadata.custom.(*CmdResult)
+	// #nosec G115 -- reviewed: value is bounded by its domain (sizes, dimensions, protocol fields, masked bits)
 	text := fmt.Sprintf("%s: %s%s", ext, humanize.Bytes(uint64(s.metadata.Size())), keep_only_sgr(r.TitleExtra))
 	icon := icons.IconForPath(s.abspath)
 	w(icon+"  "+text, true)

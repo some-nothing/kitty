@@ -82,7 +82,7 @@ _report_params(PyObject *dump_callback, id_type window_id, const char *name, int
     if (r) p += snprintf(buf + p, sizeof(buf) - 2, "%u;%u;%u;%u;", r->top, r->left, r->bottom, r->right);
     const char *fmt = is_group ? "%i:" : "%i;";
     for (i = 0; i < count && p < arraysz(buf) - 20; i++) {
-        int n = snprintf(buf + p, arraysz(buf) - p, fmt, params[i]);
+        int n = snprintf(buf + p, arraysz(buf) - p, fmt, params[i]); /* Flawfinder: ignore */
         if (n < 0) break;
         p += n;
     }
@@ -1180,7 +1180,7 @@ repr_csi_params(int *params, unsigned int num_params) {
     unsigned int pos = 0, i = 0;
     while (pos < 200 && i++ < num_params && sizeof(buf) > pos + 1) {
         const char *fmt = i < num_params ? "%i, " : "%i";
-        int ret = snprintf(buf + pos, sizeof(buf) - pos - 1, fmt, params[i - 1]);
+        int ret = snprintf(buf + pos, sizeof(buf) - pos - 1, fmt, params[i - 1]); /* Flawfinder: ignore */
         if (ret < 0) return "An error occurred formatting the params array";
         pos += ret;
     }

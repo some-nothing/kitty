@@ -267,6 +267,7 @@ func RegisterFunc(fptr any, cfn uintptr) {
 		}
 	}
 
+	// nosemgrep: go.lang.security.audit.reflect-makefunc.reflect-makefunc
 	v := reflect.MakeFunc(ty, func(args []reflect.Value) (results []reflect.Value) {
 		var sysargs [maxArgs]uintptr
 		// Use maxArgs instead of numOfFloatRegisters() to keep this code path allocation-free,

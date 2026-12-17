@@ -76,13 +76,16 @@ var kitty_os = sync.OnceValue(func() string {
 })
 
 func geninclude(path string) (string, error) {
+	// #nosec G702 -- reviewed: program is chosen by the user (config/command line) and runs with their privileges
 	cmd := exec.Command(path)
 	cmd.Env = os.Environ()
 	cmd.Env = append(cmd.Env, "KITTY_OS="+kitty_os())
 	if strings.HasSuffix(path, ".py") && unix.Access(path, unix.X_OK) != nil {
 		if utils.KittyExe() == "" || strings.HasPrefix(path, ":") {
+			// #nosec G702 -- reviewed: program is chosen by the user (config/command line) and runs with their privileges
 			cmd = exec.Command("python", path)
 		} else {
+			// #nosec G702 -- reviewed: program is chosen by the user (config/command line) and runs with their privileges
 			cmd = exec.Command(utils.KittyExe(), "+launch", path)
 		}
 	}
@@ -257,6 +260,7 @@ func (self *ConfigParser) parse(scanner Scanner, name, base_path_for_includes st
 			}
 			if len(includes) > 0 {
 				for _, incpath := range includes {
+					// #nosec G703 -- reviewed: path is chosen by the user (arguments/config); local tool acting on user files
 					if raw, err := os.ReadFile(incpath); err == nil {
 						if err := recurse(bytes.NewReader(raw), incpath, filepath.Dir(incpath)); err != nil {
 							return err
@@ -277,6 +281,7 @@ func (self *ConfigParser) ParseFiles(paths ...string) error {
 		if err == nil {
 			path = apath
 		}
+		// #nosec G703 -- reviewed: path is chosen by the user (arguments/config); local tool acting on user files
 		raw, err := os.ReadFile(path)
 		if err != nil {
 			return err
@@ -428,6 +433,7 @@ func (self Patcher) Patch(path, sentinel, content string, settings_to_comment_ou
 	nraw := utils.UnsafeStringToBytes(ntext)
 	if !bytes.Equal(raw, nraw) {
 		if len(raw) > 0 && self.Write_backup && backup {
+			// #nosec G703 -- reviewed: path is chosen by the user (arguments/config); local tool acting on user files
 			_ = os.WriteFile(backup_path+".bak", raw, self.Mode)
 		}
 

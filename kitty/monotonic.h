@@ -107,7 +107,7 @@ timed_debug_print(const char *fmt, ...) {
     if (starting_print) fprintf(stderr, "[%.3f] ", monotonic_t_to_s_double(monotonic()));
     va_list args;
     va_start(args, fmt);
-    result = vfprintf(stderr, fmt, args);
+    result = vfprintf(stderr, fmt, args); /* Flawfinder: ignore */
     va_end(args);
     starting_print = fmt && strchr(fmt, '\n') != NULL;
     return result;

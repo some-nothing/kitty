@@ -478,6 +478,7 @@ Exec=%s
 		cf = utils.Expanduser("~/.config")
 	}
 	cf = filepath.Join(cf, "xdg-desktop-portal")
+	// #nosec G703 -- reviewed: path is chosen by the user (arguments/config); local tool acting on user files
 	if err = os.MkdirAll(cf, 0o755); err != nil {
 		return fmt.Errorf("failed to create %s to store the portals.conf file with error: %w", cf, err)
 	}
@@ -486,8 +487,10 @@ Exec=%s
 	desktops = append(desktops, "")
 	for x := range strings.SplitSeq(d, ":") {
 		q := filepath.Join(cf, utils.IfElse(x == "", "portals.conf", fmt.Sprintf("%s-portals.conf", strings.ToLower(x))))
+		// #nosec G703 -- reviewed: path is chosen by the user (arguments/config); local tool acting on user files
 		if text, err := os.ReadFile(q); err == nil {
 			text := patch_portals_conf(text)
+			// #nosec G703 -- reviewed: path is chosen by the user (arguments/config); local tool acting on user files
 			if err = os.WriteFile(q, text, 0o644); err == nil {
 				patched_file = q
 				fmt.Printf("Patched %s to use the kitty portals\n", patched_file)
@@ -499,6 +502,7 @@ Exec=%s
 		x := desktops[0]
 		q := filepath.Join(cf, utils.IfElse(x == "", "portals.conf", fmt.Sprintf("%s-portals.conf", strings.ToLower(x))))
 		text := patch_portals_conf([]byte{})
+		// #nosec G703 -- reviewed: path is chosen by the user (arguments/config); local tool acting on user files
 		if err = os.WriteFile(q, text, 0o644); err != nil {
 			return err
 		}

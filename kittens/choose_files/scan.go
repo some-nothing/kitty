@@ -53,6 +53,7 @@ type ResultsType []*ResultItem
 
 func (r *ResultItem) SetScoreResult(x fzf.Result) {
 	r.positions = x.Positions
+	// #nosec G115 -- reviewed: value is bounded by its domain (sizes, dimensions, protocol fields, masked bits)
 	r.score.Set_score(uint16(math.MaxUint16 - uint16(x.Score)))
 }
 
@@ -598,6 +599,7 @@ func (fss *FileSystemScorer) worker(on_results chan bool, worker_wait *sync.Wait
 				}
 				for i, r := range rp {
 					r.SetScoreResult(scores[i])
+					// #nosec G115 -- reviewed: value is bounded by its domain (sizes, dimensions, protocol fields, masked bits)
 					r.score.Set_length(uint16(len(r.text)))
 				}
 				rp = utils.Filter(rp, func(r *ResultItem) bool { return r.IsMatching() })

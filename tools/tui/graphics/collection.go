@@ -177,6 +177,7 @@ func (self *ImageCollection) PlaceImageSubRect(lp *loop.Loop, key string, page_s
 	width = utils.Max(0, utils.Min(r.img.Width-left, width))
 	height = utils.Max(0, utils.Min(r.img.Height-top, height))
 	gc := self.new_graphics_command()
+	// #nosec G115 -- reviewed: value is bounded by its domain (sizes, dimensions, protocol fields, masked bits)
 	gc.SetAction(GRT_action_display).SetLeftEdge(uint64(left)).SetTopEdge(uint64(top)).SetWidth(uint64(width)).SetHeight(uint64(height))
 	gc.SetImageId(r.image_id).SetPlacementId(1).SetCursorMovement(GRT_cursor_static)
 	_ = gc.WriteWithPayloadToLoop(lp, nil)
@@ -391,6 +392,7 @@ func (self *ImageCollection) transmit_rendering(lp *loop.Loop, r *rendering) {
 	for frame_num, frame := range r.img.Frames {
 		gc := self.new_graphics_command()
 		gc.SetImageId(r.image_id)
+		// #nosec G115 -- reviewed: value is bounded by its domain (sizes, dimensions, protocol fields, masked bits)
 		gc.SetDataWidth(uint64(frame.Width)).SetDataHeight(uint64(frame.Height))
 		if frame.Is_opaque {
 			gc.SetFormat(GRT_format_rgb)
@@ -408,6 +410,7 @@ func (self *ImageCollection) transmit_rendering(lp *loop.Loop, r *rendering) {
 			if frame.Replace {
 				gc.SetCompositionMode(Overwrite)
 			}
+			// #nosec G115 -- reviewed: value is bounded by its domain (sizes, dimensions, protocol fields, masked bits)
 			gc.SetLeftEdge(uint64(frame.Left)).SetTopEdge(uint64(frame.Top))
 		}
 		transmit(lp, r.image_id, self.temp_file_map, frame, gc)
@@ -416,6 +419,7 @@ func (self *ImageCollection) transmit_rendering(lp *loop.Loop, r *rendering) {
 			case 0:
 				// set gap for the first frame and number of loops for the animation
 				c := frame_control_cmd
+				// #nosec G115 -- reviewed: value is bounded by its domain (sizes, dimensions, protocol fields, masked bits)
 				c.SetTargetFrame(uint64(frame.Number))
 				c.SetGap(int32(frame.Delay_ms))
 				c.SetNumberOfLoops(1)

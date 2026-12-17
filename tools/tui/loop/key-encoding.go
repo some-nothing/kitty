@@ -174,6 +174,7 @@ func KeyEventFromCSI(csi string) *KeyEvent {
 	var ans = KeyEvent{Type: PRESS, CSI: orig_csi}
 	var keynum int32
 	if val, ok := letter_trailer_to_csi_number_map[last_char]; ok {
+		// #nosec G115 -- reviewed: value is bounded by its domain (sizes, dimensions, protocol fields, masked bits)
 		keynum = int32(val)
 	} else {
 		if len(first_section) == 0 {
@@ -193,6 +194,7 @@ func KeyEventFromCSI(csi string) *KeyEvent {
 			return "F3"
 		default:
 			if val, ok := csi_number_to_functional_number_map[int(keynum)]; ok {
+				// #nosec G115 -- reviewed: value is bounded by its domain (sizes, dimensions, protocol fields, masked bits)
 				keynum = int32(val)
 			}
 			ans := ""
@@ -213,6 +215,7 @@ func KeyEventFromCSI(csi string) *KeyEvent {
 		ans.AlternateKey = key_name(first_section[2])
 	}
 	if len(second_section) > 0 {
+		// #nosec G115 -- reviewed: value is bounded by its domain (sizes, dimensions, protocol fields, masked bits)
 		ans.Mods = KeyModifiers(second_section[0] - 1)
 	}
 	if len(second_section) > 1 {

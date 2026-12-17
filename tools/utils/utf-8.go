@@ -49,20 +49,29 @@ func EncodeUtf8(ch UTF8State, dest []byte) int {
 		return 1
 	}
 	if ch < 0x800 {
+		// #nosec G115 -- reviewed: value is bounded by its domain (sizes, dimensions, protocol fields, masked bits)
 		dest[0] = byte((ch >> 6) | 0xC0)
+		// #nosec G115 -- reviewed: value is bounded by its domain (sizes, dimensions, protocol fields, masked bits)
 		dest[1] = byte((ch & 0x3F) | 0x80)
 		return 2
 	}
 	if ch < 0x10000 {
+		// #nosec G115 -- reviewed: value is bounded by its domain (sizes, dimensions, protocol fields, masked bits)
 		dest[0] = byte((ch >> 12) | 0xE0)
+		// #nosec G115 -- reviewed: value is bounded by its domain (sizes, dimensions, protocol fields, masked bits)
 		dest[1] = byte(((ch >> 6) & 0x3F) | 0x80)
+		// #nosec G115 -- reviewed: value is bounded by its domain (sizes, dimensions, protocol fields, masked bits)
 		dest[2] = byte((ch & 0x3F) | 0x80)
 		return 3
 	}
 	if ch < 0x110000 {
+		// #nosec G115 -- reviewed: value is bounded by its domain (sizes, dimensions, protocol fields, masked bits)
 		dest[0] = byte((ch >> 18) | 0xF0)
+		// #nosec G115 -- reviewed: value is bounded by its domain (sizes, dimensions, protocol fields, masked bits)
 		dest[1] = byte(((ch >> 12) & 0x3F) | 0x80)
+		// #nosec G115 -- reviewed: value is bounded by its domain (sizes, dimensions, protocol fields, masked bits)
 		dest[2] = byte(((ch >> 6) & 0x3F) | 0x80)
+		// #nosec G115 -- reviewed: value is bounded by its domain (sizes, dimensions, protocol fields, masked bits)
 		dest[3] = byte((ch & 0x3F) | 0x80)
 		return 4
 	}

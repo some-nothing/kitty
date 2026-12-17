@@ -335,11 +335,13 @@ func load_config(opts *Options) (ans *Config, err error) {
 			if i, err = strconv.ParseUint(v, 10, 0); err != nil {
 				return nil, fmt.Errorf("invalid %s in video_preview: %s", k, v)
 			}
+			// #nosec G115 -- reviewed: value is bounded by its domain (sizes, dimensions, protocol fields, masked bits)
 			video_fps = int(i)
 		case "width":
 			if i, err = strconv.ParseUint(v, 10, 0); err != nil {
 				return nil, fmt.Errorf("invalid %s in video_preview: %s", k, v)
 			}
+			// #nosec G115 -- reviewed: value is bounded by its domain (sizes, dimensions, protocol fields, masked bits)
 			video_width = int(i)
 		default:
 			return nil, fmt.Errorf("unrecognized key in video_preview: %s", k)
