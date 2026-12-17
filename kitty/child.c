@@ -173,7 +173,7 @@ spawn(PyObject *self UNUSED, PyObject *args) {
             if (sigprocmask(SIG_SETMASK, &signals, NULL) != 0) exit_on_err("sigprocmask() in child process failed");
             // Use only signal-safe functions (man 7 signal-safety)
             if (chdir(cwd) != 0) {
-                if (access(".", X_OK) != 0) { // existing cwd does not exist or dont have permissions for it /* Flawfinder: ignore */
+                if (access(".", X_OK) != 0) { /* Flawfinder: ignore */ // existing cwd does not exist or dont have permissions for it
                     if (chdir("/") != 0) {}   // ignore failure to chdir to /
                 }
             };
