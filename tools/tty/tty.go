@@ -5,6 +5,7 @@ package tty
 import (
 	"errors"
 	"fmt"
+	"github.com/kovidgoyal/kitty/tools/utils/safeconv"
 	"io"
 	"os"
 	"strconv"
@@ -61,8 +62,7 @@ func get_vmin_and_vtime(d time.Duration) (uint8, uint8) {
 		// VTIME is expressed in terms of deciseconds
 		vtimeDeci := d.Milliseconds() / 100
 		// ensure valid range
-		// #nosec G115 -- reviewed: value is bounded by its domain (sizes, dimensions, protocol fields, masked bits)
-		vtime := uint8(clamp(vtimeDeci, 1, 0xff))
+		vtime := safeconv.Low8(clamp(vtimeDeci, 1, 0xff))
 		return 0, vtime
 	}
 	// block indefinitely until we receive at least 1 byte

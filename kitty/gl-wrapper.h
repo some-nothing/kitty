@@ -2067,8 +2067,8 @@ typedef void (GLAD_API_PTR *PFNGLMAP1DPROC)(GLenum target, GLdouble u1, GLdouble
 typedef void (GLAD_API_PTR *PFNGLMAP1FPROC)(GLenum target, GLfloat u1, GLfloat u2, GLint stride, GLint order, const GLfloat * points);
 typedef void (GLAD_API_PTR *PFNGLMAP2DPROC)(GLenum target, GLdouble u1, GLdouble u2, GLint ustride, GLint uorder, GLdouble v1, GLdouble v2, GLint vstride, GLint vorder, const GLdouble * points);
 typedef void (GLAD_API_PTR *PFNGLMAP2FPROC)(GLenum target, GLfloat u1, GLfloat u2, GLint ustride, GLint uorder, GLfloat v1, GLfloat v2, GLint vstride, GLint vorder, const GLfloat * points);
-typedef void * (GLAD_API_PTR *PFNGLMAPBUFFERPROC)(GLenum target, GLenum access); /* Flawfinder: ignore */
-typedef void * (GLAD_API_PTR *PFNGLMAPBUFFERRANGEPROC)(GLenum target, GLintptr offset, GLsizeiptr length, GLbitfield access); /* Flawfinder: ignore */
+typedef void * (GLAD_API_PTR *PFNGLMAPBUFFERPROC)(GLenum target, GLenum access_flags); /* Flawfinder: ignore */
+typedef void * (GLAD_API_PTR *PFNGLMAPBUFFERRANGEPROC)(GLenum target, GLintptr offset, GLsizeiptr length, GLbitfield access_flags); /* Flawfinder: ignore */
 typedef void (GLAD_API_PTR *PFNGLMAPGRID1DPROC)(GLint un, GLdouble u1, GLdouble u2);
 typedef void (GLAD_API_PTR *PFNGLMAPGRID1FPROC)(GLint un, GLfloat u1, GLfloat u2);
 typedef void (GLAD_API_PTR *PFNGLMAPGRID2DPROC)(GLint un, GLdouble u1, GLdouble u2, GLint vn, GLdouble v1, GLdouble v2);
@@ -6721,20 +6721,20 @@ static void GLAD_API_PTR glad_debug_impl_glMap2f(GLenum target, GLfloat u1, GLfl
 }
 PFNGLMAP2FPROC glad_debug_glMap2f = glad_debug_impl_glMap2f;
 PFNGLMAPBUFFERPROC glad_glMapBuffer = NULL;
-static void * GLAD_API_PTR glad_debug_impl_glMapBuffer(GLenum target, GLenum access) { /* Flawfinder: ignore */
+static void * GLAD_API_PTR glad_debug_impl_glMapBuffer(GLenum target, GLenum access_flags) { /* Flawfinder: ignore */
     void * ret;
-    _pre_call_gl_callback("glMapBuffer", (GLADapiproc) glad_glMapBuffer, 2, target, access); /* Flawfinder: ignore */
-    ret = glad_glMapBuffer(target, access); /* Flawfinder: ignore */
-    _post_call_gl_callback((void*) &ret, "glMapBuffer", (GLADapiproc) glad_glMapBuffer, 2, target, access); /* Flawfinder: ignore */
+    _pre_call_gl_callback("glMapBuffer", (GLADapiproc) glad_glMapBuffer, 2, target, access_flags); /* Flawfinder: ignore */
+    ret = glad_glMapBuffer(target, access_flags); /* Flawfinder: ignore */
+    _post_call_gl_callback((void*) &ret, "glMapBuffer", (GLADapiproc) glad_glMapBuffer, 2, target, access_flags); /* Flawfinder: ignore */
     return ret;
 }
 PFNGLMAPBUFFERPROC glad_debug_glMapBuffer = glad_debug_impl_glMapBuffer;
 PFNGLMAPBUFFERRANGEPROC glad_glMapBufferRange = NULL;
-static void * GLAD_API_PTR glad_debug_impl_glMapBufferRange(GLenum target, GLintptr offset, GLsizeiptr length, GLbitfield access) { /* Flawfinder: ignore */
+static void * GLAD_API_PTR glad_debug_impl_glMapBufferRange(GLenum target, GLintptr offset, GLsizeiptr length, GLbitfield access_flags) { /* Flawfinder: ignore */
     void * ret;
-    _pre_call_gl_callback("glMapBufferRange", (GLADapiproc) glad_glMapBufferRange, 4, target, offset, length, access); /* Flawfinder: ignore */
-    ret = glad_glMapBufferRange(target, offset, length, access); /* Flawfinder: ignore */
-    _post_call_gl_callback((void*) &ret, "glMapBufferRange", (GLADapiproc) glad_glMapBufferRange, 4, target, offset, length, access); /* Flawfinder: ignore */
+    _pre_call_gl_callback("glMapBufferRange", (GLADapiproc) glad_glMapBufferRange, 4, target, offset, length, access_flags); /* Flawfinder: ignore */
+    ret = glad_glMapBufferRange(target, offset, length, access_flags); /* Flawfinder: ignore */
+    _post_call_gl_callback((void*) &ret, "glMapBufferRange", (GLADapiproc) glad_glMapBufferRange, 4, target, offset, length, access_flags); /* Flawfinder: ignore */
     return ret;
 }
 PFNGLMAPBUFFERRANGEPROC glad_debug_glMapBufferRange = glad_debug_impl_glMapBufferRange;

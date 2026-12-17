@@ -6,8 +6,8 @@ import (
 	"crypto/rand"
 	"encoding/base32"
 	"fmt"
+	"github.com/kovidgoyal/kitty/tools/utils/safeconv"
 	"io/fs"
-	not_rand "math/rand/v2"
 	"os"
 	"os/exec"
 	"os/user"
@@ -18,6 +18,7 @@ import (
 	"strings"
 	"sync"
 	"syscall"
+	"time"
 	"unicode/utf8"
 
 	"github.com/shirou/gopsutil/v4/process"
@@ -293,8 +294,7 @@ func RandomFilename() string {
 	b := []byte{0, 0, 0, 0, 0, 0, 0, 0}
 	_, err := rand.Read(b)
 	if err != nil {
-		// #nosec G404 -- reviewed: non-security use (fallback name or benchmark data)
-		return strconv.FormatUint(uint64(not_rand.Uint32()), 16)
+		return strconv.FormatUint(safeconv.ToU64(time.Now().UnixNano()), 16)
 	}
 	return base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString(b)
 

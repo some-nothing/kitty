@@ -177,7 +177,7 @@ const char *
 format_mods(unsigned mods) {
     static char buf[128];
     char *p = buf, *s;
-#define pr(x) p += snprintf(p, sizeof(buf) - (p - buf) - 1, x) /* Flawfinder: ignore */
+#define pr(x) p += snprintf(p, sizeof(buf) - (p - buf) - 1, "%s", x)
     pr("mods: ");
     s = p;
     if (mods & GLFW_MOD_CONTROL) pr("ctrl+");

@@ -329,7 +329,7 @@ w(right, one_byte, 1) w(right, two_bytes, 2) w(right, four_bytes, 4) w(right, ei
 
 #if 0
 #define debug_register print_register_as_bytes
-#define debug printf /* Flawfinder: ignore */
+#define debug(fmt, ...) fprintf(stderr, "" fmt, ##__VA_ARGS__)
 #else
 #define debug_register(...)
 #define debug(...)

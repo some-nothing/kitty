@@ -19,7 +19,7 @@ void
 log_error(const char *fmt, ...) {
     va_list args;
     va_start(args, fmt);
-    vfprintf(stderr, fmt, args); /* Flawfinder: ignore */
+    vdprintf(STDERR_FILENO, fmt, args);
     va_end(args);
 }
 

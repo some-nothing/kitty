@@ -5,6 +5,7 @@ package wcswidth
 import (
 	"bytes"
 	"fmt"
+	"github.com/kovidgoyal/kitty/tools/utils/safeconv"
 
 	"github.com/kovidgoyal/kitty/tools/utils"
 )
@@ -162,8 +163,7 @@ func (self *EscapeCodeParser) invalid_escape_code() {
 
 func (self *EscapeCodeParser) dispatch_rune(ch utils.UTF8State) error {
 	if self.HandleRune != nil {
-		// #nosec G115 -- reviewed: value is bounded by its domain (sizes, dimensions, protocol fields, masked bits)
-		return self.HandleRune(rune(ch))
+		return self.HandleRune(safeconv.ToI32(ch))
 	}
 	return nil
 }

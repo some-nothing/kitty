@@ -188,7 +188,7 @@ _glfwDebug(const char *format, ...) {
 
         fprintf(stderr, "[%.3f] ", monotonic_t_to_s_double(monotonic()));
         va_start(vl, format);
-        vfprintf(stderr, format, vl); /* Flawfinder: ignore */
+        vfprintf(stderr, format, vl);
         va_end(vl);
         fprintf(stderr, "\n");
     }

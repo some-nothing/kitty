@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/kovidgoyal/kitty/tools/utils/safeconv"
 	"os/exec"
 	"regexp"
 	"slices"
@@ -481,8 +482,7 @@ func ascii_word_proxy(text string) (proxy string, byte_offsets []int) {
 		byte_offsets = append(byte_offsets, i)
 		switch {
 		case r < utf8.RuneSelf:
-			// #nosec G115 -- reviewed: value is bounded by its domain (sizes, dimensions, protocol fields, masked bits)
-			buf = append(buf, byte(r))
+			buf = append(buf, safeconv.Low8(r))
 		case syntax.IsWordChar(r):
 			buf = append(buf, '_')
 		default:

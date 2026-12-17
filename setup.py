@@ -71,7 +71,7 @@ is_bsd = is_freebsd or is_netbsd or is_dragonflybsd or is_openbsd
 is_windows = sys.platform == 'win32'
 is_arm = platform.processor() == 'arm' or platform.machine() in ('arm64', 'aarch64')
 c_std = '' if is_openbsd else '-std=c11'
-PKGCONFIG = os.environ.get('PKGCONFIG_EXE', 'pkg-config')
+PKGCONFIG = 'pkg-config'
 link_targets: List[str] = []
 # Local fork: only Apple Silicon is supported, no Intel (x86_64) slices are built
 macos_universal_arches = ('arm64',)
@@ -356,7 +356,7 @@ def pkg_config(pkg: str, *args: str, extra_pc_dir: str = '', fatal: bool = True)
         env['PKG_CONFIG_PATH'] = f'{pp}{extra_pc_dir}'
     cmd = [PKGCONFIG, pkg] + list(args)
     try:
-        return list(filter(None, shlex.split(subprocess.check_output(cmd, env=env, stderr=None if fatal else subprocess.DEVNULL).decode('utf-8'))))  # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-tainted-env-args.dangerous-subprocess-use-tainted-env-args
+        return list(filter(None, shlex.split(subprocess.check_output(cmd, env=env, stderr=None if fatal else subprocess.DEVNULL).decode('utf-8')))) 
     except FileNotFoundError:
         if is_windows:
             raise SystemExit(
@@ -370,7 +370,7 @@ def pkg_config(pkg: str, *args: str, extra_pc_dir: str = '', fatal: bool = True)
 
 
 def pkg_version(package: str) -> Tuple[int, int]:
-    ver = subprocess.check_output([PKGCONFIG, package, '--modversion']).decode('utf-8').strip()  # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-tainted-env-args.dangerous-subprocess-use-tainted-env-args
+    ver = subprocess.check_output([PKGCONFIG, package, '--modversion']).decode('utf-8').strip() 
     m = re.match(r'(\d+).(\d+)', ver)
     if m is not None:
         qmajor, qminor = map(int, m.groups())
@@ -415,10 +415,10 @@ def xxhash_flags() -> tuple[list[str], list[str]]:
 
 def at_least_version(package: str, major: int, minor: int = 0) -> None:
     q = f'{major}.{minor}'
-    if subprocess.run([PKGCONFIG, package, f'--atleast-version={q}']).returncode != 0:  # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-tainted-env-args.dangerous-subprocess-use-tainted-env-args
+    if subprocess.run([PKGCONFIG, package, f'--atleast-version={q}']).returncode != 0: 
         qmajor = qminor = 0
         try:
-            ver = subprocess.check_output([PKGCONFIG, package, '--modversion']).decode('utf-8').strip()  # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-tainted-env-args.dangerous-subprocess-use-tainted-env-args
+            ver = subprocess.check_output([PKGCONFIG, package, '--modversion']).decode('utf-8').strip() 
             m = re.match(r'(\d+).(\d+)', ver)
             if m is not None:
                 qmajor, qminor = map(int, m.groups())
@@ -429,34 +429,31 @@ def at_least_version(package: str, major: int, minor: int = 0) -> None:
 
 
 def cc_version() -> Tuple[List[str], Tuple[int, int]]:
-    if 'CC' in os.environ:
-        q = os.environ['CC']
-    else:
-        if is_windows:
-            if shutil.which('cl.exe'):
-                q = 'cl.exe'
-            elif shutil.which('gcc'):
-                q = 'gcc'
-            elif shutil.which('clang'):
-                q = 'clang'
-            else:
-                raise SystemExit('No C compiler found. On Windows, install Visual Studio (MSVC) or MinGW-w64 (gcc/clang).')
-        elif is_macos:
+    if is_windows:
+        if shutil.which('cl.exe'):
+            q = 'cl.exe'
+        elif shutil.which('gcc'):
+            q = 'gcc'
+        elif shutil.which('clang'):
             q = 'clang'
         else:
-            if shutil.which('gcc'):
-                q = 'gcc'
-            elif shutil.which('clang'):
-                q = 'clang'
-            else:
-                q = 'cc'
+            raise SystemExit('No C compiler found. On Windows, install Visual Studio (MSVC) or MinGW-w64 (gcc/clang).')
+    elif is_macos:
+        q = 'clang'
+    else:
+        if shutil.which('gcc'):
+            q = 'gcc'
+        elif shutil.which('clang'):
+            q = 'clang'
+        else:
+            q = 'cc'
     cc = shlex.split(q)
     if is_windows and cc[0].lower() == 'cl.exe':
-        raw = subprocess.check_output(cc + ['/?']).decode()  # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-tainted-env-args.dangerous-subprocess-use-tainted-env-args
+        raw = subprocess.check_output(cc + ['/?']).decode() 
         if m := re.search(r'Compiler Version ([\d\.]+)', raw):
             parts = tuple(map(int, m.group(1).split('.')))
             return cc, (parts[0], parts[1])
-    raw = subprocess.check_output(cc + ['-dumpversion']).decode('utf-8')  # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-tainted-env-args.dangerous-subprocess-use-tainted-env-args
+    raw = subprocess.check_output(cc + ['-dumpversion']).decode('utf-8') 
     ver_ = raw.strip().split('.')[:2]
     try:
         if len(ver_) == 1:
@@ -833,29 +830,12 @@ def define(x: str) -> str:
 def run_tool(cmd: Union[str, List[str]], desc: Optional[str] = None) -> None:
     if verbose:
         desc = None
-
-    if is_windows:
-        # On Windows, it's generally safer to pass a single string to Popen with shell=True
-        # for commands that might involve shell built-ins or complex paths.
-        if isinstance(cmd, list):
-            wcmd_to_execute = shlex.join(cmd)
-        else:
-            wcmd_to_execute = cmd
-        print(desc or wcmd_to_execute)
-        p = subprocess.Popen(wcmd_to_execute, shell=True)  # nosec B602  # nosemgrep: python.lang.security.audit.subprocess-shell-true.subprocess-shell-true
-    else:
-        # On Unix-like systems, passing a list is generally preferred for security and clarity.
-        if isinstance(cmd, str):
-            cmd_to_execute = shlex.split(cmd)  # Split the string into a list of arguments
-        else:
-            cmd_to_execute = cmd
-        print(desc or ' '.join(cmd_to_execute))
-        p = subprocess.Popen(cmd_to_execute)
-
-    ret = p.wait()
+    cmd_to_execute = shlex.split(cmd) if isinstance(cmd, str) else cmd
+    print(desc or ' '.join(cmd_to_execute))
+    ret = subprocess.Popen(cmd_to_execute).wait()
     if ret != 0:
         if desc:
-            print(wcmd_to_execute if is_windows else cmd_to_execute)  # Print the actual command that was executed
+            print(cmd_to_execute)  # Print the actual command that was executed
         raise SystemExit(ret)
 
 

@@ -173,7 +173,7 @@ spawn(PyObject *self UNUSED, PyObject *args) {
             if (sigprocmask(SIG_SETMASK, &signals, NULL) != 0) exit_on_err("sigprocmask() in child process failed");
             // Use only signal-safe functions (man 7 signal-safety)
             if (chdir(cwd) != 0) {
-                if (access(".", X_OK) != 0) { /* Flawfinder: ignore */ // existing cwd does not exist or dont have permissions for it
+                if (faccessat(AT_FDCWD, ".", X_OK, 0) != 0) { // existing cwd does not exist or dont have permissions for it
                     if (chdir("/") != 0) {}   // ignore failure to chdir to /
                 }
             };
@@ -247,7 +247,8 @@ spawn(PyObject *self UNUSED, PyObject *args) {
             write_to_stderr("\nWith error: ");
             write_to_stderr(strerror(errno));
             write_to_stderr("\n");
-            execlp(kitten_exe, "kitten", "__hold_till_enter__", NULL); /* Flawfinder: ignore */
+            char *hold_argv[] = {"kitten", "__hold_till_enter__", NULL};
+            execve(kitten_exe, hold_argv, environ);
             exit(EXIT_FAILURE);
             break;
         }

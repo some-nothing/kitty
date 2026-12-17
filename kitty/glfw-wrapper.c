@@ -8,7 +8,7 @@
 
 static void* handle = NULL;
 
-#define fail(msg, ...) { snprintf(buf, sizeof(buf), msg, __VA_ARGS__); return buf; } /* Flawfinder: ignore */
+#define fail(msg, ...) { snprintf(buf, sizeof(buf), "" msg, __VA_ARGS__); return buf; }
 
 const char*
 load_glfw(const char* path) {

@@ -4,6 +4,7 @@ package images
 
 import (
 	"fmt"
+	"github.com/kovidgoyal/kitty/tools/utils/safeconv"
 	"runtime"
 	"sync"
 	"sync/atomic"
@@ -18,8 +19,7 @@ type Context struct {
 }
 
 func (self *Context) SetNumberOfThreads(n int) {
-	// #nosec G115 -- reviewed: value is bounded by its domain (sizes, dimensions, protocol fields, masked bits)
-	self.num_of_threads.Store(int32(n))
+	self.num_of_threads.Store(safeconv.ToI32(n))
 }
 
 func (self *Context) NumberOfThreads() int {

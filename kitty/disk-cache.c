@@ -158,14 +158,13 @@ new_diskcache_object(PyTypeObject *type, PyObject UNUSED *args, PyObject UNUSED 
 static int
 open_cache_file_without_tmpfile(const char *cache_path) {
     int fd = -1;
-    static const char template[] = "%s/disk-cache-XXXXXXXXXXXX";
-    const size_t sz = strlen(cache_path) + sizeof(template) + 4;
+    const size_t sz = strlen(cache_path) + sizeof("/disk-cache-XXXXXXXXXXXX") + 4;
     RAII_ALLOC(char, buf, calloc(1, sz));
     if (!buf) {
         errno = ENOMEM;
         return -1;
     }
-    snprintf(buf, sz - 1, template, cache_path); /* Flawfinder: ignore */
+    snprintf(buf, sz - 1, "%s/disk-cache-XXXXXXXXXXXX", cache_path);
     fd = safe_mkstemp(buf);
     if (fd > -1) unlink(buf);
     return fd;

@@ -806,7 +806,7 @@ as_dict(ColorProfile *self, PyObject *args UNUSED) {
 #define D(which, dest, name)                                                                                                            \
     if (self->overridden_mark_colors.which[i].type != COLOR_NOT_SET || self->window_layer.mark_colors.which[i].type != COLOR_NOT_SET || \
         self->session_layer.mark_colors.which[i].type != COLOR_NOT_SET) {                                                               \
-        snprintf(key, sizeof(key), "mark%u_" name, i + 1); /* Flawfinder: ignore */ \
+        snprintf(key, sizeof(key), "mark%u_%s", i + 1, name); \
         RAII_PyObject(val, PyLong_FromUnsignedLong(self->dest[i]));                                                                     \
         if (!val || PyDict_SetItemString(ans, key, val) != 0) return NULL;                                                              \
     }

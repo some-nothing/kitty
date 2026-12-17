@@ -7,6 +7,7 @@ import (
 	_ "embed"
 	"encoding/binary"
 	"fmt"
+	"github.com/kovidgoyal/kitty/tools/utils/safeconv"
 	"strings"
 	"sync"
 	"time"
@@ -47,8 +48,7 @@ func add_words(mark uint16, codepoint rune, raw []byte) {
 }
 
 func parse_record(record []byte, mark uint16) {
-	// #nosec G115 -- reviewed: value is bounded by its domain (sizes, dimensions, protocol fields, masked bits)
-	codepoint := rune(binary.LittleEndian.Uint32(record))
+	codepoint := safeconv.ToI32(binary.LittleEndian.Uint32(record))
 	record = record[4:]
 	marks[mark] = codepoint
 	namelen := binary.LittleEndian.Uint16(record)

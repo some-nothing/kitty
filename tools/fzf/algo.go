@@ -3,6 +3,7 @@ package fzf
 import (
 	"bytes"
 	"fmt"
+	"github.com/kovidgoyal/kitty/tools/utils/safeconv"
 	"slices"
 	"strings"
 	"unicode"
@@ -105,8 +106,7 @@ func ascii_fuzzy_index(input *Chars, pattern []rune, pattern_is_ascii bool, case
 	firstIdx, idx, lastIdx := 0, 0, 0
 	var b byte
 	for pidx := range len(pattern) {
-		// #nosec G115 -- reviewed: value is bounded by its domain (sizes, dimensions, protocol fields, masked bits)
-		b = byte(pattern[pidx])
+		b = safeconv.Low8(pattern[pidx])
 		idx = try_skip(input, case_sensitive, b, idx)
 		if idx < 0 {
 			return -1, -1

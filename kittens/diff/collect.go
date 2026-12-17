@@ -3,7 +3,7 @@
 package diff
 
 import (
-	"crypto/md5"
+	"crypto/sha256"
 	"fmt"
 	"io/fs"
 	"os"
@@ -111,7 +111,7 @@ func hash_for_path(path string) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		hash := md5.Sum(utils.UnsafeStringToBytes(ans))
+		hash := sha256.Sum256(utils.UnsafeStringToBytes(ans))
 		return utils.UnsafeBytesToString(hash[:]), err
 	})
 

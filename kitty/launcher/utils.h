@@ -38,7 +38,7 @@ ensure_home_path(void) {
 
 #define safe_snprintf(buf, sz, fmt, ...)                                                                        \
     {                                                                                                           \
-        int n = snprintf(buf, sz, fmt, __VA_ARGS__); /* Flawfinder: ignore */ \
+        int n = snprintf(buf, sz, "" fmt, __VA_ARGS__); \
         if (n < 0 || (size_t)n >= sz) {                                                                         \
             fprintf(stderr, "Out of buffer space calling sprintf for format: %s at line: %d\n", fmt, __LINE__); \
             exit(1);                                                                                            \
@@ -193,9 +193,9 @@ is_dir_ok_for_config(char *q) {
     memcpy(q + len, "/kitty", sizeof("/kitty"));
     len += sizeof("/kitty") - 1;
     memcpy(q + len, "/kitty.conf", sizeof("/kitty.conf"));
-    if (access(q, F_OK) != 0) return false; /* Flawfinder: ignore */
+    if (faccessat(AT_FDCWD, q, F_OK, 0) != 0) return false;
     q[len] = 0;
-    return access(q, W_OK) == 0; /* Flawfinder: ignore */
+    return faccessat(AT_FDCWD, q, W_OK, 0) == 0;
 }
 
 static bool

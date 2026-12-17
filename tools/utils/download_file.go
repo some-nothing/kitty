@@ -5,6 +5,7 @@ package utils
 import (
 	"bytes"
 	"fmt"
+	"github.com/kovidgoyal/kitty/tools/utils/safeconv"
 	"io"
 	"net/http"
 	"os"
@@ -45,8 +46,7 @@ func DownloadToWriter(url string, dest io.Writer, progress_callback ReportFunc) 
 	wc := write_counter{report: progress_callback}
 	cl, err := strconv.Atoi(resp.Header.Get("Content-Length"))
 	if err == nil {
-		// #nosec G115 -- reviewed: value is bounded by its domain (sizes, dimensions, protocol fields, masked bits)
-		wc.total = uint64(cl)
+		wc.total = safeconv.ToU64(cl)
 	}
 	_, err = io.Copy(dest, io.TeeReader(resp.Body, &wc))
 	if err != nil {

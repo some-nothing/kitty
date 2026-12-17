@@ -4,6 +4,7 @@ package utils
 
 import (
 	"fmt"
+	"github.com/kovidgoyal/kitty/tools/utils/safeconv"
 	"os"
 
 	"golang.org/x/sys/unix"
@@ -13,8 +14,7 @@ var _ = fmt.Print
 
 func mknodAt(parent *os.File, name string, mode uint32, dev uint64) (err error) {
 	for {
-		// #nosec G115 -- reviewed: value is bounded by its domain (sizes, dimensions, protocol fields, masked bits)
-		if err = unix.Mknodat(int(parent.Fd()), name, mode, int(dev)); err != unix.EINTR {
+		if err = unix.Mknodat(int(parent.Fd()), name, mode, safeconv.ToInt(dev)); err != unix.EINTR {
 			break
 		}
 	}

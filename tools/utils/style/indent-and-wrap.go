@@ -4,6 +4,7 @@ package style
 
 import (
 	"fmt"
+	"github.com/kovidgoyal/kitty/tools/utils/safeconv"
 	"strconv"
 	"strings"
 	"unicode"
@@ -66,8 +67,7 @@ func parse_csi_params(raw string) (params []int, is_sub_param []bool, ok bool) {
 			return false
 		}
 		// The C parser stores into an int, truncating to 32 bits
-		// #nosec G115 -- reviewed: value is bounded by its domain (sizes, dimensions, protocol fields, masked bits)
-		params = append(params, int(int32(mult*int64(accumulator))))
+		params = append(params, int(safeconv.Wrap32(mult*safeconv.ToI64(accumulator))))
 		is_sub_param = append(is_sub_param, next_is_sub_param)
 		accumulator, num_digits, mult = 0, 0, 1
 		return true

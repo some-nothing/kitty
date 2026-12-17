@@ -7,6 +7,7 @@ import (
 	"compress/zlib"
 	"errors"
 	"fmt"
+	"github.com/kovidgoyal/kitty/tools/utils/safeconv"
 	"io"
 	"io/fs"
 	"os"
@@ -475,8 +476,7 @@ func render_progress_in_width(path string, p Progress, width int, ctx *markup.Co
 	sep, trail, _ := strings.Cut(unit_style, "|")
 	var ratio, rate, eta string
 	if p.is_complete || p.bytes_so_far >= p.total_bytes {
-		// #nosec G115 -- reviewed: value is bounded by its domain (sizes, dimensions, protocol fields, masked bits)
-		ratio = humanize.Size(uint64(p.total_bytes), humanize.SizeOptions{Separator: sep})
+		ratio = humanize.Size(safeconv.ToU64(p.total_bytes), humanize.SizeOptions{Separator: sep})
 		rate = humanize.Size(uint64(safe_divide(float64(p.total_bytes), p.secs_so_far)), humanize.SizeOptions{Separator: sep}) + `/s`
 		eta = ctx.Green(humanize.ShortDuration(time.Duration(float64(time.Second) * p.secs_so_far)))
 	} else {

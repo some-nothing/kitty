@@ -552,14 +552,14 @@ alloc_buffer(ssize_t idx, GLsizeiptr size, GLenum usage) {
 }
 
 static void *
-map_buffer(ssize_t idx, GLenum access) { /* Flawfinder: ignore */
-    void *ans = glMapBuffer(buffers[idx].usage, access); /* Flawfinder: ignore */
+map_buffer(ssize_t idx, GLenum access_flags) { /* Flawfinder: ignore */
+    void *ans = glMapBuffer(buffers[idx].usage, access_flags); /* Flawfinder: ignore */
     return ans;
 }
 
 static void *
-map_buffer_range(ssize_t idx, GLbitfield access, int offset, unsigned size) { /* Flawfinder: ignore */
-    return glMapBufferRange(buffers[idx].usage, offset, size, access); /* Flawfinder: ignore */
+map_buffer_range(ssize_t idx, GLbitfield access_flags, int offset, unsigned size) { /* Flawfinder: ignore */
+    return glMapBufferRange(buffers[idx].usage, offset, size, access_flags); /* Flawfinder: ignore */
 }
 
 

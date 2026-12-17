@@ -4,6 +4,7 @@ package images
 
 import (
 	"fmt"
+	"github.com/kovidgoyal/kitty/tools/utils/safeconv"
 	"image"
 	"image/png"
 	"io"
@@ -86,8 +87,7 @@ func (self *ImageFrame) Data() (num_channels, bits_per_channel int, has_alpha_ch
 func ImageFrameFromSerialized(s SerializableImageFrame, data []byte) (aa *ImageFrame, err error) {
 	ans := ImageFrame{
 		Width: s.Width, Height: s.Height, Left: s.Left, Top: s.Top,
-		// #nosec G115 -- reviewed: value is bounded by its domain (sizes, dimensions, protocol fields, masked bits)
-		Number: s.Number, Compose_onto: s.Compose_onto, Delay_ms: int32(s.Delay_ms),
+		Number: s.Number, Compose_onto: s.Compose_onto, Delay_ms: safeconv.ToI32(s.Delay_ms),
 		Is_opaque: s.Is_opaque || !s.Has_alpha_channel, Replace: s.Replace,
 	}
 	bpc := s.Bits_per_channel
@@ -224,8 +224,7 @@ func NewImageData(ic *imaging.Image) (ans *ImageData) {
 	for _, f := range ic.Frames {
 		fr := ImageFrame{
 			Img: f.Image, Left: f.TopLeft.X, Top: f.TopLeft.Y, Width: f.Image.Bounds().Dx(), Height: f.Image.Bounds().Dy(),
-			// #nosec G115 -- reviewed: value is bounded by its domain (sizes, dimensions, protocol fields, masked bits)
-			Compose_onto: int(f.ComposeOnto), Number: int(f.Number), Delay_ms: int32(f.Delay.Milliseconds()),
+			Compose_onto: int(f.ComposeOnto), Number: int(f.Number), Delay_ms: safeconv.ToI32(f.Delay.Milliseconds()),
 			Replace: f.Replace, Is_opaque: imaging.IsOpaque(f.Image),
 		}
 		if fr.Delay_ms <= 0 {

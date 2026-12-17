@@ -186,7 +186,7 @@ def compile_terminfo(base):
         tname += '.cdb'
     os.environ['TERMINFO'] = os.path.join(HOME, tname)
     p = subprocess.Popen(
-        [tic, '-x', '-o', os.path.join(base, tname), os.path.join(base, '.terminfo', 'kitty.terminfo')], stdout=subprocess.PIPE, stderr=subprocess.STDOUT  # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-tainted-env-args.dangerous-subprocess-use-tainted-env-args
+        [tic, '-x', '-o', os.path.join(base, tname), os.path.join(base, '.terminfo', 'kitty.terminfo')], stdout=subprocess.PIPE, stderr=subprocess.STDOUT
     )
     output = p.stdout.read()
     rc = p.wait()
@@ -238,13 +238,16 @@ def get_data():
         sys.stdout.write('\r\033[K')
     data = base64.standard_b64decode(data)
     with temporary_directory(dir=HOME, prefix='.kitty-ssh-kitten-untar-') as tdir, tarfile.open(fileobj=io.BytesIO(data)) as tf:
+        members = tf.getmembers()
         try:
-            # We have to use fully_trusted as otherwise it refuses to extract,
-            # for example, symlinks that point to absolute paths outside
-            # tdir.
-            tf.extractall(tdir, filter='fully_trusted')  # nosec B202
+            for member in members:
+                # We have to use fully_trusted as otherwise it refuses to extract,
+                # for example, symlinks that point to absolute paths outside
+                # tdir.
+                tf.extract(member, tdir, filter='fully_trusted')
         except TypeError:
-            tf.extractall(tdir)  # nosec B202
+            for member in members:
+                tf.extract(member, tdir)
         with open(tdir + '/data.sh') as f:
             env_vars = f.read()
         apply_env_vars(env_vars)

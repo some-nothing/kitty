@@ -5,6 +5,7 @@ package utils
 
 import (
 	"fmt"
+	"github.com/kovidgoyal/kitty/tools/utils/safeconv"
 	"io/fs"
 	"os"
 	"strconv"
@@ -25,8 +26,7 @@ func CreateAnonymousTemp(dir string, perms ...fs.FileMode) (*os.File, error) {
 	fd, err := unix.Open(dir, unix.O_RDWR|unix.O_TMPFILE|unix.O_CLOEXEC, uint32(perm&fs.ModePerm))
 
 	if err == nil {
-		// #nosec G115 -- reviewed: value is bounded by its domain (sizes, dimensions, protocol fields, masked bits)
-		path := "/proc/self/fd/" + strconv.FormatUint(uint64(fd), 10)
+		path := "/proc/self/fd/" + strconv.FormatUint(safeconv.ToU64(fd), 10)
 		return os.NewFile(uintptr(fd), path), nil
 	}
 	if err == unix.ENOENT {

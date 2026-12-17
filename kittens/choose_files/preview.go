@@ -3,6 +3,7 @@ package choose_files
 import (
 	"bytes"
 	"fmt"
+	"github.com/kovidgoyal/kitty/tools/utils/safeconv"
 	"io"
 	"io/fs"
 	"maps"
@@ -128,8 +129,7 @@ func write_file_metadata(abspath string, metadata fs.FileInfo, entries []fs.DirE
 	fmt.Fprintln(&buf, sanitize_name(filepath.Base(abspath)))
 	switch ftype {
 	case 0:
-		// #nosec G115 -- reviewed: value is bounded by its domain (sizes, dimensions, protocol fields, masked bits)
-		add("Size", humanize.Bytes(uint64(metadata.Size())))
+		add("Size", humanize.Bytes(safeconv.ToU64(metadata.Size())))
 	case fs.ModeSymlink:
 		if tgt, err := os.Readlink(abspath); err == nil {
 			add("Target", sanitize_name(tgt))
@@ -244,8 +244,7 @@ func (p *TextFilePreview) Render(h *Handler, x, y, width, height int) {
 	s := utils.NewLineScanner(text)
 	buf := strings.Builder{}
 	buf.Grow(1024 * height)
-	// #nosec G115 -- reviewed: value is bounded by its domain (sizes, dimensions, protocol fields, masked bits)
-	title := icons.IconForPath(p.path) + "  " + sanitize_name(filepath.Base(p.path)) + fmt.Sprintf(" %s", humanize.Bytes(uint64(p.metadata.Size())))
+	title := icons.IconForPath(p.path) + "  " + sanitize_name(filepath.Base(p.path)) + fmt.Sprintf(" %s", humanize.Bytes(safeconv.ToU64(p.metadata.Size())))
 	for num := 1 + h.render_wrapped_text_in_region(title, x, y, width, height, true); s.Scan() && num < height; num++ {
 		line := s.Text()
 		truncated := wcswidth.TruncateToVisualLength(line, width)
@@ -282,8 +281,7 @@ func read_regular_file(path string, max_size int64) ([]byte, error) {
 		return nil, fmt.Errorf("%q is not a regular file", path)
 	}
 	too_large := func(size int64) error {
-		// #nosec G115 -- reviewed: value is bounded by its domain (sizes, dimensions, protocol fields, masked bits)
-		return fmt.Errorf("%q is too large (%s > %s)", path, humanize.Bytes(uint64(size)), humanize.Bytes(uint64(max_size)))
+		return fmt.Errorf("%q is too large (%s > %s)", path, humanize.Bytes(safeconv.ToU64(size)), humanize.Bytes(safeconv.ToU64(max_size)))
 	}
 	var r io.Reader = f
 	if max_size > -1 {

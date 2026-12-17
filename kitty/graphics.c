@@ -1055,7 +1055,7 @@ supported_keys_for_query(const GraphicsCommand *g) {
     const unsigned char action = g->report_supported;
     if (!action || !strchr("tTqpdfac", action)) return buf;
 #define print(fmt, ...) \
-    if (sizeof(buf) - 1 > pos) pos += snprintf(buf + pos, sizeof(buf) - pos, fmt, __VA_ARGS__) /* Flawfinder: ignore */
+    if (sizeof(buf) - 1 > pos) pos += snprintf(buf + pos, sizeof(buf) - pos, "" fmt, __VA_ARGS__)
 #define ECHO_FLAG(key, attr) \
     if (g->attr) print(",%c=%c", key, g->attr)
 #define ECHO_UINT(key, attr) \
@@ -1157,7 +1157,7 @@ finish_command_response_with_keys(const GraphicsCommand *g, bool data_loaded, co
         size_t pos = 0;
         rbuf[pos++] = 'G';
 #define print(fmt, ...) \
-    if (arraysz(rbuf) - 1 > pos) pos += snprintf(rbuf + pos, arraysz(rbuf) - 1 - pos, fmt, __VA_ARGS__) /* Flawfinder: ignore */
+    if (arraysz(rbuf) - 1 > pos) pos += snprintf(rbuf + pos, arraysz(rbuf) - 1 - pos, "" fmt, __VA_ARGS__)
         if (g->id) print("i=%u", g->id);
         if (g->image_number) print(",I=%u", g->image_number);
         if (g->placement_id) print(",p=%u", g->placement_id);

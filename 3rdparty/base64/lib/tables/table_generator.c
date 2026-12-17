@@ -72,7 +72,7 @@ void uint32_array_to_c_hex(const uint32_t* ary, size_t sz, const char* name)
 
 	printf("const uint32_t %s[%d] = {\n", name, (int)sz);
 	for (;;) {
-		printf("0x%08" PRIx32, ary[i]); /* Flawfinder: ignore */
+		printf("0x%08lx", (unsigned long)ary[i]);
 		++i;
 		if (i == sz)
 			break;
