@@ -21,7 +21,7 @@ func (self *KilledBySignal) Error() string { return self.Msg }
 
 var Canceled = errors.New("Canceled by user")
 
-const password_symbol = "🔒"
+const lock_symbol = "🔒"
 const blink_interval = 500 * time.Millisecond
 
 func ReadPassword(prompt string, kill_if_signaled bool) (password string, err error) {
@@ -40,9 +40,9 @@ func ReadPassword(prompt string, kill_if_signaled bool) (password string, err er
 		if has_caps_lock {
 			lp.QueueWriteString("\x1b[31m[CapsLock on!]\x1b[39m ")
 		}
-		symbol := password_symbol
+		symbol := lock_symbol
 		if !lock_visible {
-			symbol = strings.Repeat(" ", wcswidth.Stringwidth(password_symbol))
+			symbol = strings.Repeat(" ", wcswidth.Stringwidth(lock_symbol))
 		}
 		lp.QueueWriteString(prompt + shadow + symbol)
 	}

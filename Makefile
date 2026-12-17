@@ -53,9 +53,6 @@ dirhtml:
 linkcheck:
 	$(MAKE) -C docs linkcheck
 
-website:
-	./publish.py --only website
-
 docs: man html
 
 

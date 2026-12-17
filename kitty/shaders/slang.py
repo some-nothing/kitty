@@ -951,7 +951,7 @@ def get_hash_for_self() -> str:
         assert top_code_obj is not None
         clean_code_obj = sanitize_code_object(top_code_obj)
         serialized_bytes = marshal.dumps(clean_code_obj)
-    return hashlib.md5(serialized_bytes).hexdigest()
+    return hashlib.md5(serialized_bytes, usedforsecurity=False).hexdigest()
 
 
 class Command(NamedTuple):

@@ -121,7 +121,7 @@ failed, the command will exit with a success code.
                 return q
             import hashlib
 
-            path = '/from/remote/control/' + hashlib.sha1(q.getvalue()).hexdigest()
+            path = '/from/remote/control/' + hashlib.sha1(q.getvalue(), usedforsecurity=False).hexdigest()
             tfile = q
 
         for window in self.windows_for_match_payload(boss, window, payload_get):
