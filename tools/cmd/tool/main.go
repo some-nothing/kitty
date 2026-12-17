@@ -37,7 +37,6 @@ import (
 	"github.com/kovidgoyal/kitty/tools/cmd/pytest"
 	"github.com/kovidgoyal/kitty/tools/cmd/run_shell"
 	"github.com/kovidgoyal/kitty/tools/cmd/show_error"
-	"github.com/kovidgoyal/kitty/tools/cmd/update_self"
 	"github.com/kovidgoyal/kitty/tools/tui"
 	"github.com/kovidgoyal/kitty/tools/utils/images"
 	"github.com/kovidgoyal/kitty/tools/watch"
@@ -51,8 +50,6 @@ func KittyToolEntryPoints(root *cli.Command) {
 	tui.PrepareRootCmd(root)
 	// @
 	at.EntryPoint(root)
-	// update-self
-	update_self.EntryPoint(root)
 	// edit-in-kitty
 	edit_in_kitty.EntryPoint(root)
 	// clipboard

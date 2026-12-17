@@ -3178,7 +3178,7 @@ For example::
 
 opt(
     'update_check_interval',
-    '24',
+    '0',
     option_type='float',
     long_text="""
 The interval to periodically check if an update to kitty is available (in

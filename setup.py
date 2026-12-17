@@ -73,7 +73,8 @@ is_arm = platform.processor() == 'arm' or platform.machine() in ('arm64', 'aarch
 c_std = '' if is_openbsd else '-std=c11'
 PKGCONFIG = os.environ.get('PKGCONFIG_EXE', 'pkg-config')
 link_targets: List[str] = []
-macos_universal_arches = ('arm64', 'x86_64') if is_arm else ('x86_64', 'arm64')
+# Local fork: only Apple Silicon is supported, no Intel (x86_64) slices are built
+macos_universal_arches = ('arm64',)
 
 
 def null_func() -> None:
@@ -317,7 +318,7 @@ class Options:
     extra_include_dirs: List[str] = []
     extra_library_dirs: List[str] = []
     link_time_optimization: bool = 'KITTY_NO_LTO' not in os.environ
-    update_check_interval: float = 24.0
+    update_check_interval: float = 0.0
     shell_integration: str = 'enabled'
     egl_library: Optional[str] = os.getenv('KITTY_EGL_LIBRARY')
     startup_notification_library: Optional[str] = os.getenv('KITTY_STARTUP_NOTIFICATION_LIBRARY')
@@ -1737,11 +1738,9 @@ def copy_man_pages(ddir: str) -> None:
             shutil.rmtree(os.path.join(mandir, f'man{x}'))
     src = 'docs/_build/man'
     if not os.path.exists(src):
-        raise SystemExit("""\
-The kitty man pages are missing. If you are building from git then run:
-make && make docs
-(needs the sphinx documentation system to be installed)
-""")
+        # Local fork: documentation (sphinx) is optional so that no pip packages are needed
+        print(f'Warning: the kitty man pages are missing, skipping them (build them with make docs if needed)', file=sys.stderr)
+        return
     for x in man_levels:
         os.makedirs(os.path.join(mandir, f'man{x}'))
         for y in glob.glob(os.path.join(src, f'*.{x}')):
@@ -1755,11 +1754,9 @@ def copy_html_docs(ddir: str) -> None:
         shutil.rmtree(htmldir)
     src = 'docs/_build/html'
     if not os.path.exists(src):
-        raise SystemExit("""\
-The kitty html docs are missing. If you are building from git then run:
-make && make docs
-(needs the sphinx documentation system to be installed)
-""")
+        # Local fork: documentation (sphinx) is optional so that no pip packages are needed
+        print(f'Warning: the kitty html docs are missing, skipping them (build them with make docs if needed)', file=sys.stderr)
+        return
     shutil.copytree(src, htmldir)
 
 

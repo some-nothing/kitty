@@ -715,7 +715,7 @@ class Options:
     undercurl_style: choices_for_undercurl_style = 'thin-sparse'
     underline_exclusion: tuple[float, typing.Literal['', 'px', 'pt']] = (1.0, '')
     underline_hyperlinks: choices_for_underline_hyperlinks = 'hover'
-    update_check_interval: float = 24.0
+    update_check_interval: float = 0.0
     url_color: Color = Color(0, 135, 189)
     url_excluded_characters: str = ''
     url_prefixes: tuple[str, ...] = ('file', 'ftp', 'ftps', 'gemini', 'git', 'gopher', 'http', 'https', 'irc', 'ircs', 'kitty', 'mailto', 'news', 'sftp', 'ssh')
