@@ -9,6 +9,7 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
+	"github.com/kovidgoyal/kitty/tools/utils/safeconv"
 	"os"
 	"strings"
 	"time"
@@ -64,7 +65,7 @@ func generateTOTP(secret string, digits, period int64, t time.Time) (string, err
 	if err != nil {
 		return "", fmt.Errorf("invalid TOTP secret: %w", err)
 	}
-	counter := uint64(t.Unix() / period)
+	counter := safeconv.ToU64(t.Unix() / period)
 	var buf [8]byte
 	binary.BigEndian.PutUint64(buf[:], counter)
 	mac := hmac.New(sha1.New, key)

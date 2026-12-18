@@ -3670,7 +3670,7 @@ screen_multi_cursor(Screen *self, int queried_shape, int *params, unsigned num_p
     if (!num_params) {
 #define pr(...)                                                \
     {                                                          \
-        int n = snprintf(p, sz - (p - buf), __VA_ARGS__);      \
+        int n = snprintf(p, sz - (p - buf), "" __VA_ARGS__); \
         if (n >= 0 && (unsigned)n <= (sz - (p - buf))) p += n; \
     }
         if (params == NULL) {

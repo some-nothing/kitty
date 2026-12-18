@@ -11,7 +11,6 @@ import (
 	"github.com/kovidgoyal/kitty/kittens/choose_fonts"
 	"github.com/kovidgoyal/kitty/kittens/clipboard"
 	"github.com/kovidgoyal/kitty/kittens/command_palette"
-	"github.com/kovidgoyal/kitty/kittens/desktop_ui"
 	"github.com/kovidgoyal/kitty/kittens/diff"
 	"github.com/kovidgoyal/kitty/kittens/dnd"
 	"github.com/kovidgoyal/kitty/kittens/hints"
@@ -31,7 +30,6 @@ import (
 	"github.com/kovidgoyal/kitty/tools/cli"
 	"github.com/kovidgoyal/kitty/tools/cmd/at"
 	"github.com/kovidgoyal/kitty/tools/cmd/atexit"
-	"github.com/kovidgoyal/kitty/tools/cmd/benchmark"
 	"github.com/kovidgoyal/kitty/tools/cmd/edit_in_kitty"
 	"github.com/kovidgoyal/kitty/tools/cmd/mouse_demo"
 	"github.com/kovidgoyal/kitty/tools/cmd/pytest"
@@ -76,8 +74,6 @@ func KittyToolEntryPoints(root *cli.Command) {
 	unicode_input.EntryPoint(root)
 	// show_key
 	show_key.EntryPoint(root)
-	// desktop_ui
-	desktop_ui.EntryPoint(root)
 	// mouse_demo
 	root.AddSubCommand(&cli.Command{
 		Name:             "mouse-demo",
@@ -174,5 +170,4 @@ func KittyToolEntryPoints(root *cli.Command) {
 			return
 		},
 	})
-	benchmark.EntryPoint(root)
 }

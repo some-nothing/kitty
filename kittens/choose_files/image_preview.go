@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/kovidgoyal/kitty/tools/utils/safeconv"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -283,7 +284,7 @@ func (p ImagePreviewRenderer) NeedsSelectedPath() bool                   { retur
 func (p ImagePreviewRenderer) ShowMetadata(h *Handler, s ShowData) int {
 	offset := 0
 	if m := s.custom_metadata.image; m != nil {
-		text := fmt.Sprintf("%s: %dx%d %s", m.Format_uppercase, m.Width, m.Height, humanize.Bytes(uint64(s.metadata.Size())))
+		text := fmt.Sprintf("%s: %dx%d %s", m.Format_uppercase, m.Width, m.Height, humanize.Bytes(safeconv.ToU64(s.metadata.Size())))
 		icon := icons.IconForPath("/a.gif")
 		text = icon + "  " + text
 		offset += h.render_wrapped_text_in_region(text, s.x, s.y, s.width, s.height, true)

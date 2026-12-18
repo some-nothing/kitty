@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"compress/zlib"
 	"fmt"
+	"github.com/kovidgoyal/kitty/tools/utils/safeconv"
 	"io"
 	"strconv"
 	"strings"
@@ -654,7 +655,7 @@ func (self *GraphicsCommand) BlendMode() CompositionMode {
 }
 
 func (self *GraphicsCommand) SetBlendMode(x CompositionMode) *GraphicsCommand {
-	self.X = uint64(x)
+	self.X = safeconv.ToU64(x)
 	return self
 }
 
@@ -696,7 +697,7 @@ func (self *GraphicsCommand) SetSourceTopEdge(y uint64) *GraphicsCommand {
 }
 
 func (self *GraphicsCommand) BackgroundColor() uint32 {
-	return uint32(self.Y)
+	return safeconv.Low32(self.Y)
 }
 
 func (self *GraphicsCommand) SetBackgroundColor(y uint32) *GraphicsCommand {

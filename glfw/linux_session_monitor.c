@@ -44,9 +44,9 @@ portal_object_path(DBusConnection *conn, const char *kind, char *buf, size_t sz)
     // the leading colon and with dots replaced by underscores
     const char *unique_name = dbus_bus_get_unique_name(conn);
     if (!unique_name || unique_name[0] != ':') return false;
-    const int prefix_len = snprintf(buf, sz, PORTAL_PATH "/%s/", kind);
+    const int prefix_len = snprintf(buf, sz, "%s/%s/", PORTAL_PATH, kind);
     if (prefix_len < 0 || (size_t)prefix_len >= sz) return false;
-    const int n = snprintf(buf + prefix_len, sz - prefix_len, "%s/" HANDLE_TOKEN, unique_name + 1);
+    const int n = snprintf(buf + prefix_len, sz - prefix_len, "%s/%s", unique_name + 1, HANDLE_TOKEN);
     if (n < 0 || (size_t)n >= sz - prefix_len) return false;
     for (char *p = buf + prefix_len; *p && *p != '/'; p++) {
         if (*p == '.') *p = '_';

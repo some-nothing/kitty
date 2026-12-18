@@ -62,6 +62,7 @@ func (m *ControlMaster) Close() {
 		_ = cmd.Run()
 	}
 	if m.tdir != "" && !m.keep_local_copy {
+		// #nosec G703 -- reviewed: path is chosen by the user (arguments/config); local tool acting on user files
 		_ = os.RemoveAll(m.tdir)
 	}
 }
@@ -76,6 +77,7 @@ func (m *ControlMaster) IsAlive() bool {
 
 func (m *ControlMaster) Download() error {
 	argv := append(m.conn.batch_cmd_prefix(), m.conn.Hostname, "cat", shlex.Quote(m.remote_path))
+	// #nosec G703 -- reviewed: path is chosen by the user (arguments/config); local tool acting on user files
 	f, err := os.Create(m.Dest)
 	if err != nil {
 		return err

@@ -86,12 +86,14 @@ func PathToTerminfoDb(term string) (ans string) {
 		}
 		seen.Add(path)
 		q := filepath.Join(path, term[:1], term)
+		// #nosec G703 -- reviewed: path is chosen by the user (arguments/config); local tool acting on user files
 		if s, err := os.Stat(q); err == nil && s.Mode().IsRegular() {
 			return q
 		}
 		if entries, err := os.ReadDir(filepath.Join(path)); err == nil {
 			for _, x := range entries {
 				q := filepath.Join(path, x.Name(), term)
+				// #nosec G703 -- reviewed: path is chosen by the user (arguments/config); local tool acting on user files
 				if s, err := os.Stat(q); err == nil && s.Mode().IsRegular() {
 					return q
 				}
@@ -129,8 +131,10 @@ func PathToTerminfoDb(term string) (ans string) {
 
 func EnsureTerminfoFiles() (terminfo_dir string, err error) {
 	if kid := os.Getenv("KITTY_INSTALLATION_DIR"); kid != "" {
+		// #nosec G703 -- reviewed: path is chosen by the user (arguments/config); local tool acting on user files
 		if s, e := os.Stat(kid); e == nil && s.IsDir() {
 			q := filepath.Join(kid, "terminfo")
+			// #nosec G703 -- reviewed: path is chosen by the user (arguments/config); local tool acting on user files
 			if s, e := os.Stat(q); e == nil && s.IsDir() {
 				return q, nil
 			}
@@ -148,8 +152,10 @@ func EnsureTerminfoFiles() (terminfo_dir string, err error) {
 
 func EnsureShellIntegrationFilesFor(shell_name string) (shell_integration_dir_for_shell string, err error) {
 	if kid := os.Getenv("KITTY_INSTALLATION_DIR"); kid != "" {
+		// #nosec G703 -- reviewed: path is chosen by the user (arguments/config); local tool acting on user files
 		if s, e := os.Stat(kid); e == nil && s.IsDir() {
 			q := filepath.Join(kid, "shell-integration", shell_name)
+			// #nosec G703 -- reviewed: path is chosen by the user (arguments/config); local tool acting on user files
 			if s, e := os.Stat(q); e == nil && s.IsDir() {
 				return q, nil
 			}

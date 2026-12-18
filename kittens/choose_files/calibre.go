@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/kovidgoyal/kitty/tools/utils/safeconv"
 	"io"
 	"io/fs"
 	"os"
@@ -367,7 +368,7 @@ func (c calibre_renderer) ShowMetadata(h *Handler, s ShowData) (offset int) {
 		}
 	}
 	ext := sanitize_name(filepath.Ext(s.abspath))
-	text := fmt.Sprintf("%s: %s", ext, humanize.Bytes(uint64(s.metadata.Size())))
+	text := fmt.Sprintf("%s: %s", ext, humanize.Bytes(safeconv.ToU64(s.metadata.Size())))
 	icon := icons.IconForPath(s.abspath)
 	w(icon+"  "+text, true)
 	r := s.custom_metadata.custom.(*CalibreResponse)

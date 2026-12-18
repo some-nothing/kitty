@@ -80,9 +80,8 @@ _report_params(PyObject *dump_callback, id_type window_id, const char *name, int
     static char buf[MAX_CSI_PARAMS * 3] = {0};
     unsigned int i, p = 0;
     if (r) p += snprintf(buf + p, sizeof(buf) - 2, "%u;%u;%u;%u;", r->top, r->left, r->bottom, r->right);
-    const char *fmt = is_group ? "%i:" : "%i;";
     for (i = 0; i < count && p < arraysz(buf) - 20; i++) {
-        int n = snprintf(buf + p, arraysz(buf) - p, fmt, params[i]);
+        int n = is_group ? snprintf(buf + p, arraysz(buf) - p, "%i:", params[i]) : snprintf(buf + p, arraysz(buf) - p, "%i;", params[i]);
         if (n < 0) break;
         p += n;
     }
@@ -1179,8 +1178,7 @@ repr_csi_params(int *params, unsigned int num_params) {
     static char buf[256];
     unsigned int pos = 0, i = 0;
     while (pos < 200 && i++ < num_params && sizeof(buf) > pos + 1) {
-        const char *fmt = i < num_params ? "%i, " : "%i";
-        int ret = snprintf(buf + pos, sizeof(buf) - pos - 1, fmt, params[i - 1]);
+        int ret = i < num_params ? snprintf(buf + pos, sizeof(buf) - pos - 1, "%i, ", params[i - 1]) : snprintf(buf + pos, sizeof(buf) - pos - 1, "%i", params[i - 1]);
         if (ret < 0) return "An error occurred formatting the params array";
         pos += ret;
     }

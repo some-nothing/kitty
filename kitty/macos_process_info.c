@@ -11,6 +11,12 @@
 typedef void *rusage_info_t; // needed for libproc.h
 #include <libproc.h>
 
+static void
+free_and_null(char **p) {
+    free(*p);
+    *p = NULL;
+}
+
 static PyObject *
 cwd_of_process(PyObject *self UNUSED, PyObject *pid_) {
     if (!PyLong_Check(pid_)) {
@@ -146,7 +152,7 @@ cmdline_of_process(PyObject *self UNUSED, PyObject *pid_) {
     arg_ptr += len + 1;
 
     if (arg_ptr == arg_end) {
-        free(procargs);
+        free_and_null(&procargs);
         return Py_BuildValue("[]");
     }
 
@@ -171,13 +177,13 @@ cmdline_of_process(PyObject *self UNUSED, PyObject *pid_) {
         }
     }
 
-    free(procargs);
+    free_and_null(&procargs);
     return py_retlist;
 
 error:
     Py_XDECREF(py_arg);
     Py_XDECREF(py_retlist);
-    if (procargs != NULL) free(procargs);
+    free_and_null(&procargs);
     return NULL;
 }
 
@@ -279,19 +285,19 @@ environ_of_process(PyObject *self UNUSED, PyObject *pid_) {
         goto error;
     }
 
-    free(procargs);
-    free(procenv);
+    free_and_null(&procargs);
+    free_and_null(&procenv);
 
     return py_ret;
 
 empty:
-    if (procargs != NULL) free(procargs);
+    free_and_null(&procargs);
     return Py_BuildValue("s", "");
 
 error:
     Py_XDECREF(py_ret);
-    free(procargs);
-    free(procenv);
+    free_and_null(&procargs);
+    free_and_null(&procenv);
     return NULL;
 }
 

@@ -142,24 +142,25 @@ _glfwInputError(int code, const char *format, ...) {
         va_list vl;
 
         va_start(vl, format);
-        vsnprintf(description, sizeof(description), format, vl);
+        vsnprintf(description, sizeof(description), format, vl); /* Flawfinder: ignore */
         va_end(vl);
 
         description[sizeof(description) - 1] = '\0';
     } else {
-        if (code == GLFW_NOT_INITIALIZED) strcpy(description, "The GLFW library is not initialized");
-        else if (code == GLFW_NO_CURRENT_CONTEXT) strcpy(description, "There is no current context");
-        else if (code == GLFW_INVALID_ENUM) strcpy(description, "Invalid argument for enum parameter");
-        else if (code == GLFW_INVALID_VALUE) strcpy(description, "Invalid value for parameter");
-        else if (code == GLFW_OUT_OF_MEMORY) strcpy(description, "Out of memory");
-        else if (code == GLFW_API_UNAVAILABLE) strcpy(description, "The requested API is unavailable");
-        else if (code == GLFW_VERSION_UNAVAILABLE) strcpy(description, "The requested API version is unavailable");
-        else if (code == GLFW_PLATFORM_ERROR) strcpy(description, "A platform-specific error occurred");
-        else if (code == GLFW_FORMAT_UNAVAILABLE) strcpy(description, "The requested format is unavailable");
-        else if (code == GLFW_NO_WINDOW_CONTEXT) strcpy(description, "The specified window has no context");
-        else if (code == GLFW_FEATURE_UNAVAILABLE) strcpy(description, "The requested feature cannot be implemented for this platform");
-        else if (code == GLFW_FEATURE_UNIMPLEMENTED) strcpy(description, "The requested feature has not yet been implemented for this platform");
-        else strcpy(description, "ERROR: UNKNOWN GLFW ERROR");
+        const char *message = "ERROR: UNKNOWN GLFW ERROR";
+        if (code == GLFW_NOT_INITIALIZED) message = "The GLFW library is not initialized";
+        else if (code == GLFW_NO_CURRENT_CONTEXT) message = "There is no current context";
+        else if (code == GLFW_INVALID_ENUM) message = "Invalid argument for enum parameter";
+        else if (code == GLFW_INVALID_VALUE) message = "Invalid value for parameter";
+        else if (code == GLFW_OUT_OF_MEMORY) message = "Out of memory";
+        else if (code == GLFW_API_UNAVAILABLE) message = "The requested API is unavailable";
+        else if (code == GLFW_VERSION_UNAVAILABLE) message = "The requested API version is unavailable";
+        else if (code == GLFW_PLATFORM_ERROR) message = "A platform-specific error occurred";
+        else if (code == GLFW_FORMAT_UNAVAILABLE) message = "The requested format is unavailable";
+        else if (code == GLFW_NO_WINDOW_CONTEXT) message = "The specified window has no context";
+        else if (code == GLFW_FEATURE_UNAVAILABLE) message = "The requested feature cannot be implemented for this platform";
+        else if (code == GLFW_FEATURE_UNIMPLEMENTED) message = "The requested feature has not yet been implemented for this platform";
+        snprintf(description, sizeof(description), "%s", message);
     }
 
     if (_glfw.initialized) {

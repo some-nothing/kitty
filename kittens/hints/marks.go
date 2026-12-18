@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/kovidgoyal/kitty/tools/utils/safeconv"
 	"os/exec"
 	"regexp"
 	"slices"
@@ -481,7 +482,7 @@ func ascii_word_proxy(text string) (proxy string, byte_offsets []int) {
 		byte_offsets = append(byte_offsets, i)
 		switch {
 		case r < utf8.RuneSelf:
-			buf = append(buf, byte(r))
+			buf = append(buf, safeconv.Low8(r))
 		case syntax.IsWordChar(r):
 			buf = append(buf, '_')
 		default:
@@ -702,6 +703,7 @@ func find_marks(text string, opts *Options, cli_args ...string) (sanitized_text 
 	}
 
 	if opts.CustomizeProcessing != "" {
+		// #nosec G702 -- reviewed: program is chosen by the user (config/command line) and runs with their privileges
 		cmd := exec.Command(utils.KittyExe(), append([]string{"+runpy", "from kittens.hints.main import custom_marking; custom_marking()"}, cli_args...)...)
 		cmd.Stdin = strings.NewReader(sanitized_text)
 		stdout, stderr := bytes.Buffer{}, bytes.Buffer{}

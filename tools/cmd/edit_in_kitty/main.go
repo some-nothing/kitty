@@ -5,6 +5,7 @@ package edit_in_kitty
 import (
 	"bytes"
 	"fmt"
+	"github.com/kovidgoyal/kitty/tools/utils/safeconv"
 	"io"
 	"io/fs"
 	"os"
@@ -188,7 +189,7 @@ func edit_in_kitty(path string, opts *Options) (exit_code int, err error) {
 		return 1, fmt.Errorf("Failed to stat %s with error: %w", path, err)
 	}
 	if s.Size > int64(opts.MaxFileSize)*1024*1024 {
-		return 1, fmt.Errorf("File size %s is too large for performant editing", humanize.Bytes(uint64(s.Size)))
+		return 1, fmt.Errorf("File size %s is too large for performant editing", humanize.Bytes(safeconv.ToU64(s.Size)))
 	}
 
 	file_data, err := io.ReadAll(read_file)

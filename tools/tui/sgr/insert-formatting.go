@@ -4,6 +4,7 @@ package sgr
 
 import (
 	"fmt"
+	"github.com/kovidgoyal/kitty/tools/utils/safeconv"
 	"slices"
 	"strconv"
 	"strings"
@@ -36,7 +37,7 @@ func (self *Color) Set(val any) (err error) {
 	switch v := val.(type) {
 	case int:
 		self.Is_numbered = true
-		self.Red = uint8(v)
+		self.Red = safeconv.Low8(v)
 	case style.RGBA:
 		self.Is_numbered = false
 		self.Red, self.Green, self.Blue = v.Red, v.Green, v.Blue
@@ -296,10 +297,10 @@ func SGRFromCSI(csi string) (ans SGR) {
 			}
 		case 30, 31, 32, 33, 34, 35, 36, 37:
 			ans.Foreground.Is_set, ans.Foreground.Is_default = true, false
-			ans.Foreground.Val.FromNumber(uint8(nums[0] - 30))
+			ans.Foreground.Val.FromNumber(safeconv.Low8(nums[0] - 30))
 		case 90, 91, 92, 93, 94, 95, 96, 97:
 			ans.Foreground.Is_set, ans.Foreground.Is_default = true, false
-			ans.Foreground.Val.FromNumber(uint8(nums[0] - 82))
+			ans.Foreground.Val.FromNumber(safeconv.Low8(nums[0] - 82))
 		case 38:
 			if ans.Foreground.Val.FromExtended(nums[1:]...) {
 				ans.Foreground.Is_set, ans.Foreground.Is_default = true, false
@@ -308,10 +309,10 @@ func SGRFromCSI(csi string) (ans SGR) {
 			ans.Foreground.Is_set, ans.Foreground.Is_default = true, true
 		case 40, 41, 42, 43, 44, 45, 46, 47:
 			ans.Background.Is_set, ans.Background.Is_default = true, false
-			ans.Background.Val.FromNumber(uint8(nums[0] - 40))
+			ans.Background.Val.FromNumber(safeconv.Low8(nums[0] - 40))
 		case 100, 101, 102, 103, 104, 105, 106, 107:
 			ans.Background.Is_set, ans.Background.Is_default = true, false
-			ans.Background.Val.FromNumber(uint8(nums[0] - 92))
+			ans.Background.Val.FromNumber(safeconv.Low8(nums[0] - 92))
 		case 48:
 			if ans.Background.Val.FromExtended(nums[1:]...) {
 				ans.Background.Is_set, ans.Background.Is_default = true, false

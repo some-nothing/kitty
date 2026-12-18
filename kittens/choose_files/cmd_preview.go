@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"github.com/kovidgoyal/kitty/tools/utils/safeconv"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -96,7 +97,7 @@ func (c cmd_renderer) ShowMetadata(h *Handler, s ShowData) (offset int) {
 	}
 	ext := sanitize_name(filepath.Ext(s.abspath))
 	r := s.custom_metadata.custom.(*CmdResult)
-	text := fmt.Sprintf("%s: %s%s", ext, humanize.Bytes(uint64(s.metadata.Size())), keep_only_sgr(r.TitleExtra))
+	text := fmt.Sprintf("%s: %s%s", ext, humanize.Bytes(safeconv.ToU64(s.metadata.Size())), keep_only_sgr(r.TitleExtra))
 	icon := icons.IconForPath(s.abspath)
 	w(icon+"  "+text, true)
 	for _, line := range r.Lines {

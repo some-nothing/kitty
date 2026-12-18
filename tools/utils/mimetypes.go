@@ -105,6 +105,7 @@ func GuessMimeType(filename string) string {
 
 func GuessMimeTypeWithFileSystemAccess(filename string) string {
 	is_dir, is_exe := false, false
+	// #nosec G703 -- reviewed: path is chosen by the user (arguments/config); local tool acting on user files
 	s, err := os.Stat(filename)
 	if err == nil {
 		is_dir = s.IsDir()

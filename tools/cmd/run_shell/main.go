@@ -47,6 +47,7 @@ func inject_self_onto_path() {
 				if unix.Access(q, unix.X_OK) != nil {
 					return false
 				}
+				// #nosec G703 -- reviewed: path is chosen by the user (arguments/config); local tool acting on user files
 				if s, err := os.Stat(q); err == nil && !s.IsDir() {
 					return true
 				}

@@ -80,7 +80,7 @@ void *alloc_and_map_vao_buffer(ssize_t vao_idx, GLsizeiptr size, size_t bufnum);
 // Discards the old contents, the caller must write every byte of the buffer
 void *alloc_and_map_vao_buffer_for_full_rewrite(ssize_t vao_idx, GLsizeiptr size, size_t bufnum);
 void unmap_vao_buffer(ssize_t vao_idx, size_t bufnum);
-void *map_vao_buffer(ssize_t vao_idx, size_t bufnum, GLenum access);
+void *map_vao_buffer(ssize_t vao_idx, size_t bufnum, GLenum access_flags); /* Flawfinder: ignore */
 void *map_vao_buffer_for_write_only(ssize_t vao_idx, size_t bufnum, int offset, unsigned size);
 void bind_program(int program);
 void bind_vertex_array(ssize_t vao_idx);

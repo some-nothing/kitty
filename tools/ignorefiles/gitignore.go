@@ -270,6 +270,7 @@ func _get_global_gitconfig_excludesfile(home_gitconfig string) (ans string) {
 		cfhome = utils.Expanduser("~/.config")
 	}
 	for _, candidate := range []string{"/etc/gitconfig", filepath.Join(cfhome, "git", "config"), home_gitconfig} {
+		// #nosec G703 -- reviewed: path is chosen by the user (arguments/config); local tool acting on user files
 		if data, err := os.ReadFile(candidate); err == nil {
 			s := utils.NewLineScanner(utils.UnsafeBytesToString(data))
 			in_core := false

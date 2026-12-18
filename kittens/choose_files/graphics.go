@@ -3,6 +3,7 @@ package choose_files
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/kovidgoyal/kitty/tools/utils/safeconv"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -201,7 +202,7 @@ func (self *GraphicsHandler) transmit(lp *loop.Loop, img *images.ImageData, m *i
 	for frame_num, frame := range m.Frames {
 		gc := self.new_graphics_command()
 		gc.SetImageId(self.image_transmitted)
-		gc.SetDataWidth(uint64(frame.Width)).SetDataHeight(uint64(frame.Height))
+		gc.SetDataWidth(safeconv.ToU64(frame.Width)).SetDataHeight(safeconv.ToU64(frame.Height))
 		gc.SetFormat(utils.IfElse(frame.Is_opaque, graphics.GRT_format_rgb, graphics.GRT_format_rgba))
 		switch frame_num {
 		case 0:
@@ -209,14 +210,14 @@ func (self *GraphicsHandler) transmit(lp *loop.Loop, img *images.ImageData, m *i
 			gc.SetCursorMovement(graphics.GRT_cursor_static)
 		default:
 			gc.SetAction(graphics.GRT_action_frame)
-			gc.SetGap(int32(frame.Delay_ms))
+			gc.SetGap(safeconv.ToI32(frame.Delay_ms))
 			if frame.Replace {
 				gc.SetCompositionMode(graphics.Overwrite)
 			}
 			if frame.Compose_onto > 0 {
 				gc.SetOverlaidFrame(uint64(frame.Compose_onto))
 			}
-			gc.SetLeftEdge(uint64(frame.Left)).SetTopEdge(uint64(frame.Top))
+			gc.SetLeftEdge(safeconv.ToU64(frame.Left)).SetTopEdge(safeconv.ToU64(frame.Top))
 		}
 		if cached_data == nil {
 			_, _, _, data := img.Frames[frame_num].Data()
@@ -230,8 +231,8 @@ func (self *GraphicsHandler) transmit(lp *loop.Loop, img *images.ImageData, m *i
 			case 0:
 				// set gap for the first frame and number of loops for the animation
 				c := frame_control_cmd
-				c.SetTargetFrame(uint64(frame.Number))
-				c.SetGap(int32(frame.Delay_ms))
+				c.SetTargetFrame(safeconv.ToU64(frame.Number))
+				c.SetGap(safeconv.ToI32(frame.Delay_ms))
 				c.SetNumberOfLoops(1)
 				_ = c.WriteWithPayloadToLoop(lp, nil)
 			case 1:
@@ -256,9 +257,9 @@ func (self *GraphicsHandler) place_image(x, y, px_width, y_offset int, sz Screen
 		extra /= 2
 		x += extra / sz.cell_width
 		self.current_placement.x_offset = extra % sz.cell_width
-		gc.SetXOffset(uint64(self.current_placement.x_offset))
+		gc.SetXOffset(safeconv.ToU64(self.current_placement.x_offset))
 	}
-	gc.SetYOffset(uint64(y_offset))
+	gc.SetYOffset(safeconv.ToU64(y_offset))
 	self.current_placement.x, self.current_placement.y = x, y
 	self.current_placement.gc = gc
 }

@@ -13,6 +13,7 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"fmt"
+	"github.com/kovidgoyal/kitty/tools/utils/safeconv"
 	"hash"
 	"io"
 	"slices"
@@ -113,12 +114,12 @@ func (self Operation) Serialize(ans []byte) {
 		bin.PutUint64(ans[1:], self.BlockIndex)
 	case OpBlockRange:
 		bin.PutUint64(ans[1:], self.BlockIndex)
-		bin.PutUint32(ans[9:], uint32(self.BlockIndexEnd-self.BlockIndex))
+		bin.PutUint32(ans[9:], safeconv.Low32(self.BlockIndexEnd-self.BlockIndex))
 	case OpHash:
-		bin.PutUint16(ans[1:], uint16(len(self.Data)))
+		bin.PutUint16(ans[1:], safeconv.Low16(len(self.Data)))
 		copy(ans[3:], self.Data)
 	case OpData:
-		bin.PutUint32(ans[1:], uint32(len(self.Data)))
+		bin.PutUint32(ans[1:], safeconv.Low32(len(self.Data)))
 		copy(ans[5:], self.Data)
 	}
 	ans[0] = byte(self.Type)
@@ -290,7 +291,7 @@ func (r *rsync) ApplyDelta(output io.Writer, target io.ReadSeeker, op Operation)
 		return err
 	}
 	write_block := func(op Operation) (err error) {
-		if _, err = target.Seek(int64(r.BlockSize*int(op.BlockIndex)), io.SeekStart); err != nil {
+		if _, err = target.Seek(int64(r.BlockSize*safeconv.ToInt(op.BlockIndex)), io.SeekStart); err != nil {
 			return err
 		}
 		if n, err = io.ReadAtLeast(target, buffer, r.BlockSize); err != nil && err != io.ErrUnexpectedEOF {
@@ -340,7 +341,7 @@ type rolling_checksum struct {
 
 func (self *rolling_checksum) full(data []byte) uint32 {
 	var alpha, beta uint32
-	self.l = uint32(len(data)) // actually should be len(data) - 1 but the equations always use l+1
+	self.l = safeconv.Low32(len(data)) // actually should be len(data) - 1 but the equations always use l+1
 	for i, b := range data {
 		alpha += uint32(b)
 		beta += (self.l - uint32(i)) * uint32(b)
@@ -450,7 +451,7 @@ func (self *diff) send_data() error {
 		self.written = true
 		data := self.buffer[self.data.pos : self.data.pos+self.data.sz]
 		var buf [5]byte
-		bin.PutUint32(buf[1:], uint32(len(data)))
+		bin.PutUint32(buf[1:], safeconv.Low32(len(data)))
 		buf[0] = byte(OpData)
 		if _, err := self.output.Write(buf[:]); err != nil {
 			return err

@@ -5,6 +5,7 @@ package tui
 import (
 	"fmt"
 	"github.com/kovidgoyal/kitty"
+	"github.com/kovidgoyal/kitty/tools/utils/safeconv"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -83,7 +84,7 @@ func find_shell_parent_process() string {
 	var err error
 	for {
 		if p == nil {
-			p, err = process.NewProcess(int32(os.Getppid()))
+			p, err = process.NewProcess(safeconv.ToI32(os.Getppid()))
 		} else {
 			p, err = p.Parent()
 		}

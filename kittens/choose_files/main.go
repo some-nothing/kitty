@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"github.com/kovidgoyal/kitty/tools/utils/safeconv"
 	"os"
 	"path/filepath"
 	"slices"
@@ -335,12 +336,12 @@ func load_config(opts *Options) (ans *Config, err error) {
 			if i, err = strconv.ParseUint(v, 10, 0); err != nil {
 				return nil, fmt.Errorf("invalid %s in video_preview: %s", k, v)
 			}
-			video_fps = int(i)
+			video_fps = safeconv.ToInt(i)
 		case "width":
 			if i, err = strconv.ParseUint(v, 10, 0); err != nil {
 				return nil, fmt.Errorf("invalid %s in video_preview: %s", k, v)
 			}
-			video_width = int(i)
+			video_width = safeconv.ToInt(i)
 		default:
 			return nil, fmt.Errorf("unrecognized key in video_preview: %s", k)
 		}

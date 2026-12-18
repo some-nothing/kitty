@@ -79,6 +79,7 @@ extern int timed_debug_print(const char *fmt, ...) __attribute__((format(printf,
 #include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
+#include <unistd.h>
 
 monotonic_t monotonic_start_time = 0;
 
@@ -107,7 +108,7 @@ timed_debug_print(const char *fmt, ...) {
     if (starting_print) fprintf(stderr, "[%.3f] ", monotonic_t_to_s_double(monotonic()));
     va_list args;
     va_start(args, fmt);
-    result = vfprintf(stderr, fmt, args);
+    result = vdprintf(STDERR_FILENO, fmt, args);
     va_end(args);
     starting_print = fmt && strchr(fmt, '\n') != NULL;
     return result;

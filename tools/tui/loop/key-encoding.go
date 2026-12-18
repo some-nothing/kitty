@@ -4,6 +4,7 @@ package loop
 
 import (
 	"fmt"
+	"github.com/kovidgoyal/kitty/tools/utils/safeconv"
 	"math"
 	"strconv"
 	"strings"
@@ -174,7 +175,7 @@ func KeyEventFromCSI(csi string) *KeyEvent {
 	var ans = KeyEvent{Type: PRESS, CSI: orig_csi}
 	var keynum int32
 	if val, ok := letter_trailer_to_csi_number_map[last_char]; ok {
-		keynum = int32(val)
+		keynum = safeconv.ToI32(val)
 	} else {
 		if len(first_section) == 0 {
 			return nil
@@ -193,7 +194,7 @@ func KeyEventFromCSI(csi string) *KeyEvent {
 			return "F3"
 		default:
 			if val, ok := csi_number_to_functional_number_map[int(keynum)]; ok {
-				keynum = int32(val)
+				keynum = safeconv.ToI32(val)
 			}
 			ans := ""
 			if val, ok := functional_key_number_to_name_map[int(keynum)]; ok {
@@ -213,7 +214,7 @@ func KeyEventFromCSI(csi string) *KeyEvent {
 		ans.AlternateKey = key_name(first_section[2])
 	}
 	if len(second_section) > 0 {
-		ans.Mods = KeyModifiers(second_section[0] - 1)
+		ans.Mods = KeyModifiers(safeconv.Low16(second_section[0] - 1))
 	}
 	if len(second_section) > 1 {
 		switch second_section[1] {

@@ -129,10 +129,10 @@ alloc_for_cli(CLISpec *spec, size_t sz) {
 
 #define set_err(fmt, ...)                             \
     {                                                 \
-        int sz = snprintf(NULL, 0, fmt, __VA_ARGS__); \
+        int sz = snprintf(NULL, 0, "" fmt, __VA_ARGS__); \
         char *buf = alloc_for_cli(spec, sz + 4);      \
         if (!buf) OOM;                                \
-        snprintf(buf, sz + 4, fmt, __VA_ARGS__);      \
+        snprintf(buf, sz + 4, "" fmt, __VA_ARGS__); \
         spec->errmsg = buf;                           \
     }
 
@@ -194,10 +194,9 @@ use_ansi_escape_codes(void) {
 static const char *
 formatted_text(CLISpec *spec, const char *start_code, const char *text, const char *end_code) {
     if (!use_ansi_escape_codes()) return text;
-    static const char *fmt = "\x1b[%sm%s\x1b[%sm";
-    int sz = snprintf(NULL, 0, fmt, start_code, text, end_code);
+    int sz = snprintf(NULL, 0, "\x1b[%sm%s\x1b[%sm", start_code, text, end_code);
     char *ans = alloc_for_cli(spec, sz + 1);
-    snprintf(ans, sz + 1, fmt, start_code, text, end_code);
+    snprintf(ans, sz + 1, "\x1b[%sm%s\x1b[%sm", start_code, text, end_code);
     return ans;
 }
 

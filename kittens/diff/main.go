@@ -19,6 +19,7 @@ import (
 	"github.com/kovidgoyal/kitty/tools/config"
 	"github.com/kovidgoyal/kitty/tools/tui/loop"
 	"github.com/kovidgoyal/kitty/tools/utils"
+	"golang.org/x/sys/unix"
 )
 
 var _ = fmt.Print
@@ -157,7 +158,12 @@ func main(_ *cli.Command, opts_ *Options, args []string) (rc int, err error) {
 			// This is best effort cleanup of a temp dir, so errors are ignored.
 			_ = filepath.WalkDir(tdir, func(path string, d fs.DirEntry, err error) error {
 				if err == nil && d.IsDir() {
-					_ = os.Chmod(path, 0o700)
+					// Open without following symlinks and chmod the descriptor so
+					// that the path cannot be swapped for another file in between.
+					if fd, oerr := unix.Open(path, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0); oerr == nil {
+						_ = unix.Fchmod(fd, 0o700)
+						_ = unix.Close(fd)
+					}
 				}
 				return nil
 			})

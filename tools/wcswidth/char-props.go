@@ -2,6 +2,7 @@ package wcswidth
 
 import (
 	"fmt"
+	"github.com/kovidgoyal/kitty/tools/utils/safeconv"
 	"iter"
 )
 
@@ -11,12 +12,12 @@ func ensure_char_in_range(value uint32) uint32 {
 	// Branchless: if (value > MAX_UNICODE) value = 0
 	diff := int64(value) - UNICODE_LIMIT
 	// The right shift gives all ones for negative diff and all zeros for positive diff
-	mask := uint32(diff >> 63)
+	mask := safeconv.Low32(diff >> 63)
 	return value & mask
 }
 
 func CharPropsFor(ch rune) CharProps {
-	q := ensure_char_in_range(uint32(ch))
+	q := ensure_char_in_range(safeconv.Low32(ch))
 	return charprops_for(q)
 }
 

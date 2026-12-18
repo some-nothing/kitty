@@ -18,6 +18,7 @@ package rsync
 
 import (
 	"fmt"
+	"github.com/kovidgoyal/kitty/tools/utils/safeconv"
 	"io"
 	"math"
 
@@ -206,7 +207,7 @@ func (self *Patcher) CreateSignatureIterator(src io.Reader, output io.Writer) fu
 			bin.PutUint16(b[2:], uint16(self.Checksum_type))
 			bin.PutUint16(b[4:], uint16(self.Strong_hash_type))
 			bin.PutUint16(b[6:], uint16(self.Weak_hash_type))
-			bin.PutUint32(b[8:], uint32(self.rsync.BlockSize))
+			bin.PutUint32(b[8:], safeconv.Low32(self.rsync.BlockSize))
 			if _, err := output.Write(b[:12]); err != nil {
 				return err
 			}

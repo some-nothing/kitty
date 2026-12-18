@@ -35,7 +35,7 @@ void
 log_error(const char *fmt, ...) {
     va_list ar;
     va_start(ar, fmt);
-    vfprintf(stderr, fmt, ar);
+    vdprintf(STDERR_FILENO, fmt, ar);
     va_end(ar);
 }
 

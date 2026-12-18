@@ -2,6 +2,10 @@
 
 package utils
 
+import (
+	"github.com/kovidgoyal/kitty/tools/utils/safeconv"
+)
+
 // UTF-8 decode taken from: https://bjoern.hoehrmann.de/utf-8/decoder/dfa/
 
 type UTF8State uint32
@@ -49,21 +53,21 @@ func EncodeUtf8(ch UTF8State, dest []byte) int {
 		return 1
 	}
 	if ch < 0x800 {
-		dest[0] = byte((ch >> 6) | 0xC0)
-		dest[1] = byte((ch & 0x3F) | 0x80)
+		dest[0] = safeconv.Low8((ch >> 6) | 0xC0)
+		dest[1] = safeconv.Low8((ch & 0x3F) | 0x80)
 		return 2
 	}
 	if ch < 0x10000 {
-		dest[0] = byte((ch >> 12) | 0xE0)
-		dest[1] = byte(((ch >> 6) & 0x3F) | 0x80)
-		dest[2] = byte((ch & 0x3F) | 0x80)
+		dest[0] = safeconv.Low8((ch >> 12) | 0xE0)
+		dest[1] = safeconv.Low8(((ch >> 6) & 0x3F) | 0x80)
+		dest[2] = safeconv.Low8((ch & 0x3F) | 0x80)
 		return 3
 	}
 	if ch < 0x110000 {
-		dest[0] = byte((ch >> 18) | 0xF0)
-		dest[1] = byte(((ch >> 12) & 0x3F) | 0x80)
-		dest[2] = byte(((ch >> 6) & 0x3F) | 0x80)
-		dest[3] = byte((ch & 0x3F) | 0x80)
+		dest[0] = safeconv.Low8((ch >> 18) | 0xF0)
+		dest[1] = safeconv.Low8(((ch >> 12) & 0x3F) | 0x80)
+		dest[2] = safeconv.Low8(((ch >> 6) & 0x3F) | 0x80)
+		dest[3] = safeconv.Low8((ch & 0x3F) | 0x80)
 		return 4
 	}
 	return 0

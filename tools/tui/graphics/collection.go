@@ -5,6 +5,7 @@ package graphics
 import (
 	"errors"
 	"fmt"
+	"github.com/kovidgoyal/kitty/tools/utils/safeconv"
 	"os"
 	"strings"
 	"sync"
@@ -177,7 +178,7 @@ func (self *ImageCollection) PlaceImageSubRect(lp *loop.Loop, key string, page_s
 	width = utils.Max(0, utils.Min(r.img.Width-left, width))
 	height = utils.Max(0, utils.Min(r.img.Height-top, height))
 	gc := self.new_graphics_command()
-	gc.SetAction(GRT_action_display).SetLeftEdge(uint64(left)).SetTopEdge(uint64(top)).SetWidth(uint64(width)).SetHeight(uint64(height))
+	gc.SetAction(GRT_action_display).SetLeftEdge(safeconv.ToU64(left)).SetTopEdge(safeconv.ToU64(top)).SetWidth(safeconv.ToU64(width)).SetHeight(safeconv.ToU64(height))
 	gc.SetImageId(r.image_id).SetPlacementId(1).SetCursorMovement(GRT_cursor_static)
 	_ = gc.WriteWithPayloadToLoop(lp, nil)
 }
@@ -391,7 +392,7 @@ func (self *ImageCollection) transmit_rendering(lp *loop.Loop, r *rendering) {
 	for frame_num, frame := range r.img.Frames {
 		gc := self.new_graphics_command()
 		gc.SetImageId(r.image_id)
-		gc.SetDataWidth(uint64(frame.Width)).SetDataHeight(uint64(frame.Height))
+		gc.SetDataWidth(safeconv.ToU64(frame.Width)).SetDataHeight(safeconv.ToU64(frame.Height))
 		if frame.Is_opaque {
 			gc.SetFormat(GRT_format_rgb)
 		}
@@ -408,7 +409,7 @@ func (self *ImageCollection) transmit_rendering(lp *loop.Loop, r *rendering) {
 			if frame.Replace {
 				gc.SetCompositionMode(Overwrite)
 			}
-			gc.SetLeftEdge(uint64(frame.Left)).SetTopEdge(uint64(frame.Top))
+			gc.SetLeftEdge(safeconv.ToU64(frame.Left)).SetTopEdge(safeconv.ToU64(frame.Top))
 		}
 		transmit(lp, r.image_id, self.temp_file_map, frame, gc)
 		if is_animated {
@@ -416,7 +417,7 @@ func (self *ImageCollection) transmit_rendering(lp *loop.Loop, r *rendering) {
 			case 0:
 				// set gap for the first frame and number of loops for the animation
 				c := frame_control_cmd
-				c.SetTargetFrame(uint64(frame.Number))
+				c.SetTargetFrame(safeconv.ToU64(frame.Number))
 				c.SetGap(int32(frame.Delay_ms))
 				c.SetNumberOfLoops(1)
 				_ = c.WriteWithPayloadToLoop(lp, nil)

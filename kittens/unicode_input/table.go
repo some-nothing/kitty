@@ -4,6 +4,7 @@ package unicode_input
 
 import (
 	"fmt"
+	"github.com/kovidgoyal/kitty/tools/utils/safeconv"
 	"slices"
 	"strconv"
 	"strings"
@@ -39,7 +40,7 @@ func decode_hint(text string) int {
 }
 
 func encode_hint(num int) string {
-	return strconv.FormatUint(uint64(num), INDEX_BASE)
+	return strconv.FormatUint(safeconv.ToU64(num), INDEX_BASE)
 }
 
 func ljust(s string, sz int) string {

@@ -2,6 +2,7 @@ package choose_fonts
 
 import (
 	"fmt"
+	"github.com/kovidgoyal/kitty/tools/utils/safeconv"
 	"strings"
 
 	"github.com/kovidgoyal/kitty/tools/tui/graphics"
@@ -72,7 +73,7 @@ func (g *graphics_manager) display_image(slot int, path string, img_width, img_h
 	img := g.images[slot]
 	if img.current_file != path {
 		gc := img.new_graphics_command()
-		gc.SetAction(graphics.GRT_action_transmit).SetDataWidth(uint64(img_width)).SetDataHeight(uint64(img_height)).SetTransmission(graphics.GRT_transmission_file)
+		gc.SetAction(graphics.GRT_action_transmit).SetDataWidth(safeconv.ToU64(img_width)).SetDataHeight(safeconv.ToU64(img_height)).SetTransmission(graphics.GRT_transmission_file)
 		gc.WriteWithPayloadToLoop(g.lp, []byte(path))
 		img.current_file = path
 	}

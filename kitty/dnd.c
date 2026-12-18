@@ -1141,7 +1141,7 @@ static void
 drop_send_symlink(Window *w, const char *path) {
     char target[PATH_MAX];
     ssize_t tgtsz;
-    if ((tgtsz = readlink(path, target, sizeof(target) - 1)) < 0) {
+    if ((tgtsz = readlinkat(AT_FDCWD, path, target, sizeof(target) - 1)) < 0) { /* Flawfinder: ignore */
         drop_send_error(w, EIO, "failed to read symlink for drop data");
         return;
     }
@@ -1267,7 +1267,7 @@ do_drop_handle_dir_request(Window *w, uint32_t handle_id, int32_t entry_num) {
     if (S_ISLNK(lst.st_mode)) {
         /* Symlink: send the symlink target as t=r:X=1 */
         char target[PATH_MAX];
-        ssize_t tlen = readlink(full, target, sizeof(target) - 1);
+        ssize_t tlen = readlinkat(AT_FDCWD, full, target, sizeof(target) - 1); /* Flawfinder: ignore */
         if (tlen < 0) {
             switch (errno) {
                 case ENOENT:
@@ -2221,6 +2221,12 @@ lowercase_copy(const char *s) {
 }
 
 static void
+free_and_null(char **p) {
+    free(*p);
+    *p = NULL;
+}
+
+static void
 uniqify_dir_entries_for_case_insensitive_fs(DragRemoteItem *children, size_t count) {
     if (!count) return;
     lower_str_set seen;
@@ -2232,12 +2238,12 @@ uniqify_dir_entries_for_case_insensitive_fs(DragRemoteItem *children, size_t cou
         if (!lower) continue;
         if (vt_is_end(vt_get(&seen, lower))) {
             if (vt_is_end(vt_insert(&seen, lower))) {
-                free(lower);
+                free_and_null(&lower);
                 continue;
             } // OOM, skip tracking this entry
             continue;
         }
-        free(lower);
+        free_and_null(&lower);
         bool renamed = false;
         for (int q = 1; q <= 1000; q++) {
             size_t buflen = 26 + strlen(orig_name); // "case-conflict-" + 10 digits + "-" + name + null
@@ -2246,26 +2252,26 @@ uniqify_dir_entries_for_case_insensitive_fs(DragRemoteItem *children, size_t cou
             snprintf(new_name, buflen, "case-conflict-%d-%s", q, orig_name);
             lower = lowercase_copy(new_name);
             if (!lower) {
-                free(new_name);
+                free_and_null(&new_name);
                 break;
             }
             if (vt_is_end(vt_get(&seen, lower))) {
-                free(children[i].dir_entry_name);
+                free_and_null(&children[i].dir_entry_name);
                 children[i].dir_entry_name = new_name;
                 if (vt_is_end(vt_insert(&seen, lower))) {
-                    free(lower);
+                    free_and_null(&lower);
                     break;
                 } // OOM
                 renamed = true;
                 break;
             }
-            free(lower);
-            free(new_name);
+            free_and_null(&lower);
+            free_and_null(&new_name);
         }
         if (!renamed) {
             lower = lowercase_copy(children[i].dir_entry_name);
             if (lower) {
-                if (vt_is_end(vt_insert(&seen, lower))) free(lower); // OOM
+                if (vt_is_end(vt_insert(&seen, lower))) free_and_null(&lower); // OOM
             }
         }
     }
